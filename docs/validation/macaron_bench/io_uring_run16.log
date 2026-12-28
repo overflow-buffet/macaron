@@ -1,0 +1,6 @@
+﻿[*] loaded target JSON /data/local/tmp/targets/q3_53145330044500520.json
+[*] macaron uid=2000 cpu_freq=19200000 target=q3_53145330044500520 build=53145330044500520 pool=512 scans=64 spray=8 delay=100000ns
+[*] kernel=5.10.252-ge3ce31dc3774 text_static=0xffffffc008000000 (target: /data/local/tmp/targets/q3_53145330044500520.json) cfi=1 io_uring=1 af_unix_stream=1 reclaim=io_uring_sqe kaslr_reg=x28
+[+] KASLR: x28=0xffffffd0526e1d38  _text=0xffffffd050800000
+[*] _text=0xffffffd050800000 selinux_state=0xffffffd0531531d8 modprobe_path=0xffffffd052f18790 sk_data_ready_target=0xffffffd051c3fb88
+[*] attempt 2000 phase=1 elapsed=8.17s

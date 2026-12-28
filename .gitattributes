@@ -1,0 +1,14 @@
+# Source, scripts, docs, and target JSONs are stored with LF line endings.
+* text=auto eol=lf
+*.sh text eol=lf
+*.c text eol=lf
+*.h text eol=lf
+*.py text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+SHA256SUMS text eol=lf
+
+# Binary artifacts and captured logs keep their exact bytes.
+*.apk binary
+*.log binary
+/macaron binary
