@@ -1,0 +1,136 @@
+{
+  "schema": 1,
+  "name": "q2_52202280025400150",
+  "description": "Quest 2 (hollywood), build 52202280025400150, kernel 4.19.325-cip128-st12-g4b63ca9fd613",
+  "device": {
+    "model": "Quest 2",
+    "codename": "hollywood",
+    "build_incremental": "52202280025400150",
+    "security_patch": "2026-06-01",
+    "kernel_release": "4.19.325-cip128-st12-g4b63ca9fd613",
+    "kernel_banner": "Linux version 4.19.325-cip128-st12-g4b63ca9fd613 (twsvcscm@eaa2-b7f8-0004-0000.twshared112874.09.rva1.tw.fbinfra.net) (Android (8508608, based on r450784e) clang version 14.0.7 (https://android.googlesource.com/toolchain/llvm-project 4c603efb0cca074e9238af8b4106c30add4418f6), LLD 14.0.7) #1 SMP PREEMPT Sun Jun 28 16:41:59 PDT 2026\n",
+    "architecture": "aarch64"
+  },
+  "provenance": {
+    "input_sha256": "9e142d66eb33f5153b79b9f2cdfbcaa2b5716139abf4c5aeed4eacb8845e6dc8",
+    "kernel_sha256": "9893fbd44a880729018fbd4a51a2d5be9c8f8eb0c502d31b07ecef896b054458",
+    "vmlinux_elf_sha256": "f77f9b9830c71dacf47e6e09a3983df9fb7ee337369c988e153b5d510c24bf7a",
+    "btf_sha256": "b54aeecce641fb676832caaec18e928561cfab0cca2ea4861900b11426e20209",
+    "btf_source": "kernel+0x1468b08",
+    "input_format": "android_boot",
+    "kernel_offset": "0x1000",
+    "kernel_size": "0x1cf6010",
+    "symbol_base": "0xffffff8008080000"
+  },
+  "kernel": {
+    "text_static": "0xffffff8008080000",
+    "kaslr_leak_register": "x22",
+    "kaslr_alignment": "0x200000",
+    "features": {
+      "cfi": false,
+      "io_uring": false,
+      "af_unix_stream": true,
+      "cap_bset_raise": true
+    },
+    "symbols": {
+      "ctype": "0x10ddcc0",
+      "sk_data_ready_target": "0xdb1c50",
+      "udp_lib_unhash": "0xdb1c50",
+      "udp_prot": "0x1c97010",
+      "init_net": "0x1c8db40",
+      "selinux_state": "0x1d36ff8",
+      "modprobe_path": "0x1b5a818",
+      "prepare_creds": "0x6b17c",
+      "kmem_cache_alloc": "0x214860",
+      "prepare_creds_alloc_callsite": "0x6b1ac",
+      "kptr_restrict": "0x1b4ae30"
+    }
+  },
+  "structs": {
+    "cred": {
+      "size": "0xa8",
+      "alloc_size": "0xc0",
+      "fields": {
+        "cap_permitted": "0x30",
+        "cap_effective": "0x38",
+        "securebits": "0x24",
+        "cap_inheritable": "0x28",
+        "cap_bset": "0x40"
+      }
+    },
+    "sock_common": {
+      "size": "0x88",
+      "fields": {
+        "skc_family": "0x10",
+        "skc_portaddr_node": "0x18",
+        "skc_prot": "0x28",
+        "skc_net": "0x30",
+        "skc_flags": "0x60",
+        "skc_node": "0x68",
+        "skc_refcnt": "0x80"
+      }
+    },
+    "sock": {
+      "size": "0x320",
+      "fields": {
+        "sk_receive_queue": "0xc8",
+        "sk_rmem_alloc": "0xe0",
+        "sk_forward_alloc": "0xf8",
+        "sk_rcvbuf": "0x104",
+        "sk_filter": "0x108",
+        "sk_data_ready": "0x2a0",
+        "sk_reuseport_cb": "0x2c8"
+      }
+    },
+    "sk_buff_head": {
+      "size": "0x18",
+      "fields": {
+        "prev": "0x8",
+        "lock": "0x14"
+      }
+    },
+    "inet_sock": {
+      "size": "0x3e8",
+      "fields": {
+        "cmsg_flags": "0x32e"
+      }
+    },
+    "udp_sock": {
+      "size": "0x480"
+    },
+    "selinux_state": {
+      "size": "0x20",
+      "fields": {
+        "disabled": "0x0",
+        "enforcing": "0x1",
+        "checkreqprot": "0x2",
+        "initialized": "0x3",
+        "policycap": "0x4",
+        "android_netlink_route": "0xa",
+        "android_netlink_getneigh": "0xb",
+        "avc": "0x10",
+        "ss": "0x18"
+      }
+    }
+  },
+  "heap": {
+    "fake_page_size": "0x8000",
+    "fake_slot_size": "0x480",
+    "attr_len": "0x2000"
+  },
+  "exploit": {
+    "max_attempts": 200000,
+    "pool": 512,
+    "scans": 64,
+    "close_delay_us": 100,
+    "spray": 8,
+    "spin_base_ns": 1700,
+    "spin_step_ns": 25,
+    "spin_period": 21,
+    "timer_ns": 2000,
+    "cap_value_addend": "0xb7",
+    "init_ptr_addend": "0xe9",
+    "scratch_addend": "0xe0",
+    "v2_delta": "0x20"
+  }
+}
