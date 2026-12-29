@@ -3,9 +3,10 @@
 This benchmark compares Macaron's two order-3 reclaim paths on the connected Quest 3
 (`5.10.252-ge3ce31dc3774`, build `53145330044500520`) with the pre-default-switch `macaron`
 binary SHA-256 `952de89fa953d74bb68027ce11352048d855107a6510d30fcb67a3b25c50a6da`.
-After the benchmark the automatic default was changed to AF_UNIX; the final binary is
-SHA-256 `50a43a4e37ca9ece04a13658f0cf4ce3eea7968659ce76f6526722ef07a3748a` (see
-`docs/VALIDATION.md` section 2e).
+After the benchmark the automatic default was changed to AF_UNIX; the binary at that point
+had SHA-256 `50a43a4e37ca9ece04a13658f0cf4ce3eea7968659ce76f6526722ef07a3748a` (see
+`docs/VALIDATION.md` section 2e). That hash is pre-Phase-3; the current release binary hash
+is in the repository `SHA256SUMS`.
 
 ## Method
 

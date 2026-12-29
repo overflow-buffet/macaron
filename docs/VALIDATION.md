@@ -209,8 +209,10 @@ After this benchmark the automatic default was switched to AF_UNIX.
 
 `select_reclaim_mode()` now prefers the AF_UNIX stream path whenever the target advertises
 `kernel.features.af_unix_stream`; `--reclaim io_uring` remains an explicit opt-in for the
-5.10 targets. The final Macaron SHA-256 is
-`50a43a4e37ca9ece04a13658f0cf4ce3eea7968659ce76f6526722ef07a3748a`.
+5.10 targets. This section was recorded with the pre-Phase-3 binary, SHA-256
+`50a43a4e37ca9ece04a13658f0cf4ce3eea7968659ce76f6526722ef07a3748a`; the current release
+binary is `d548f2574db321cdeab9f50ee2ff2c62bc37769f428e6a289e9add15428d4417` (final Q3
+regression: `q3_final_capraise_regression.log`).
 
 ### Default (auto → AF_UNIX) — `macaron_default_afunix_q3.log`
 
@@ -256,8 +258,8 @@ Device: Quest 2 (`hollywood`), build `52322490019800150`, kernel
 `4.19.325-cip132-st16-g01e3f6ad6993`, uid 2000 shell, SELinux Enforcing. The device was
 made available over an adb bridge; no root, kprobes or writable system partition were used.
 Target: `targets/q2_52322490019800150.json` (AF_UNIX stream reclaim default).
-Final target SHA-256: `e8821d7416eb9d096de0a99ec20d0179188cc6ed5b9e204b2b9834a043185bcf`;
-release binary SHA-256: `50a43a4e37ca9ece04a13658f0cf4ce3eea7968659ce76f6526722ef07a3748a`.
+Final target SHA-256: `a6ed732a935dd580c60a885a4566b0cff86075cffe467632c7e6b051a6762919`;
+release binary SHA-256: `d548f2574db321cdeab9f50ee2ff2c62bc37769f428e6a289e9add15428d4417`.
 
 ### Timing discovery
 
@@ -308,34 +310,85 @@ Observed (`q2_52322490019800150_root.log`):
 - SELinux policy reloaded (1235018 bytes, normal SID-preserving path) and
   `enforcing=1`; host check after the run: uid 2000, Enforcing.
 
-### Capability-bound-shell limitation and `-M` verification
+### Q2 capability-bound shell, 4.19 Phase 3, and `-M` validation
 
 On this Q2 build the shell capability bounding set is `0xc0` (`CAP_SETGID|CAP_SETUID`),
-whereas the Quest 3 shell has the full bounding set. A root child shell loses capabilities
-on `exec`, so it lacks `CAP_DAC_OVERRIDE` and cannot overwrite the shell-owned
-`/data/local/tmp/macaron_root_proof`; the log records `sh: can't create ... Permission
-denied`. Root is still confirmed by the exploit's `uid=0` print and the policy reload.
+whereas the Quest 3 shell has the full bounding set. Two independent Q2 properties break
+the normal exec model:
 
-`-M` post-ex was tested and does not work on this build. Command:
+- `CapBnd=0xc0` leaves a root child shell without `CAP_DAC_OVERRIDE` and `CAP_SYS_ADMIN`;
+- the Q2 shell's `securebits=0x2f` has bit 0 (`SECURE_NOROOT`, locked) set. A small
+  `prctl(PR_GET_SECUREBITS)` probe returned `0x2f` on Q2 and `0` on Quest 3. With
+  `SECURE_NOROOT` set, `handle_privileged_root()` skips the
+  `cap_permitted = cap_bset | cap_inheritable` rule, so merely raising those two fields
+  still produces a root child with `CapPrm=0`/`CapEff=0`.
+
+The first direct bounding-set/inheritable attempt exposed this: after the second UAF hit
+the parent showed the intended `CapBnd` and `CapInh`, but the exec'd child still had
+`CapPrm=0`, `CapEff=0` and could not write the proof file.
+
+#### Phase 3 (`cap_bset_raise`) implementation
+
+All 4.19 Q2/QPro target JSONs set `kernel.features.cap_bset_raise: true` and carry
+`cred.securebits=0x24`, `cap_inheritable=0x28`, `cap_permitted=0x30`, `cap_effective=0x38`,
+and `cap_bset=0x40`. The feature is not enabled for the 5.10 Quest 3/3S targets.
+
+After Phase 2's `setgid(0)`/`setuid(0)` root transition, the current cred is a new
+allocation. Macaron re-leaks it with the same perf `kmem_cache_alloc` method and may repeat
+`setuid(0)` (up to 64 times) to find a cred address whose pointer bits complement the image
+pointer. The selected mask pair is:
+
+- `cap_bset` = a cred/target pointer whose low address bits plus high bit 32/33 coverage
+  supply the required set;
+- `securebits` = a 64-byte-aligned writable image pointer (`modprobe_path` scratch). The
+  `hlist_del` store writes 8 bytes at `cred+0x24`: the low 32 bits become `securebits` with
+  bits 0-5 clear (clearing `SECURE_NOROOT` and the lock bits), and the high 32 bits become
+  the low half of `cap_inheritable`. The upper half of `cap_inheritable` remains zero.
+
+One hlist deletion writes `cap_bset`; the other writes the securebits/cap_inheritable
+overlap. Detection verifies `PR_CAPBSET_READ`, exact `/proc/self/status` `CapBnd`/`CapInh`
+values, and `PR_GET_SECUREBITS` (compared as an unsigned 32-bit value).
+
+`MAC_OVERRIDE` is weighted in the search but is not required: the validated run's union was
+`0x2affffffff` (35 capabilities: all capabilities 0-31 plus `MAC_ADMIN`, `WAKE_ALARM`, and
+`AUDIT_READ`). That union includes `CAP_SYS_ADMIN`, `CAP_DAC_OVERRIDE`, `CAP_SETUID`,
+`CAP_SETGID`, `CAP_MKNOD`, `CAP_SETFCAP`, and `CAP_MAC_ADMIN`, and is sufficient for the
+full Magisk flow.
+
+#### Final `-M` validation
+
+Command (`macaron` release binary, no tuning overrides):
 
 ```
-adb shell /data/local/tmp/macaron -t /data/local/tmp/targets/q2_52322490019800150.json -M
+adb shell /data/local/tmp/macaron -t /data/local/tmp/targets/q2_52322490019800150.json \
+  -M -c 'echo ===ROOTCHILD===; id; grep Cap /proc/self/status'
 ```
 
-Observed (`q2_52322490019800150_magisk_fail.log`):
+Observed (`q2_52322490019800150_magisk_capraise.log`):
 
-- Phase 1 at attempt 6928, ROOT at attempt 8959 (Phase 2 2031 attempts, 93.41 s);
-- post-ex assets staged (`Magisk APK 6050198`, `singularity 14390`, `postex 2293` bytes);
-- `/data/local/tmp/postex.sh[55]: can't create /data/local/tmp/postex.log: Permission denied`;
-- `[!] Magisk policy load not confirmed` and `[!] Magisk daemon start not confirmed`;
-- SELinux restored Enforcing; no `magiskd`, no `su`, no files in `/debug_ramdisk`.
+- Phase 1 at attempt 120 (1.29 s); perf cred leak `req=168 alloc=192`;
+- ROOT at attempt 1519 (Phase 2 1399 attempts, 15.30 s);
+- Phase 3 found its mask on try 1: `cap_bset_val=0xffffffaad1fda955`,
+  `securebits_val=0xffffffaad1fda940`, `cap_inheritable=0xffffffaa`, union
+  `0x2affffffff` (35 caps);
+- `cap_bset raised` at attempt 1993 (Phase 3 474 attempts, 20.05 s total);
+- root child capability status:
+  `CapInh=00000000ffffffaa`,
+  `CapPrm=CapEff=ffffffaaffffffff`,
+  `CapBnd=ffffffaad1fda955`;
+- proof file written root-owned (`uid=0 euid=0 -- CVE-2026-98276 Macaron`);
+- `magiskpolicy --live --magisk applied`, `magiskd up; ver=d5cca8b2:MAGISK:D (30700)`,
+  manager installed, MagiskSU granted to uid 2000 and uid 0;
+- SELinux restored `enforcing=1`; `/debug_ramdisk/su -c 'id; getenforce'` returned
+  `uid=0(root)` in `u:r:magisk:s0` with `Enforcing`;
+- host verification after the run: `getenforce` = Enforcing, `magiskd` running,
+  `/debug_ramdisk` is a tmpfs mount, `/debug_ramdisk/magisk64 -v` =
+  `d5cca8b2:MAGISK:D`, manager package present.
 
-The same `CapBnd=0xc0` limit causes this: the child shell cannot write the shell-owned log,
-and it also lacks `CAP_SYS_ADMIN` required by `singularity_magisk.sh`'s
-`mount -t tmpfs ... /debug_ramdisk`. `-M` should be treated as unsupported on this Q2
-build with the current binary/chain. Default mode is the validated path. Supporting
-Magisk on this build would require a chain change that raises the cred's `cap_bset` (or
-otherwise performs the mount/setup before the capability-losing `exec`).
+The earlier `-M` run against the same Q2 build is retained as
+`q2_52322490019800150_magisk_fail.log`; it shows the pre-Phase-3 failure
+(`postex.sh` log write denied and no `/debug_ramdisk` tmpfs mount) and is useful as a
+before/after comparison.
 
 ## Historical failed attempt (do not repeat)
 
@@ -359,6 +412,7 @@ adb shell /data/local/tmp/macaron -t /data/local/tmp/targets
 # optional Magisk post-ex:
 adb shell /data/local/tmp/macaron -t /data/local/tmp/targets -M
 
-# Quest 2 build 52322490019800150 (tuned target, default mode; -M unsupported on this CapBnd=0xc0 build):
+# Quest 2 build 52322490019800150 (tuned target; add -M for Magisk):
 adb shell /data/local/tmp/macaron -t /data/local/tmp/targets/q2_52322490019800150.json
+adb shell /data/local/tmp/macaron -t /data/local/tmp/targets/q2_52322490019800150.json -M
 ```

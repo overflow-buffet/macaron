@@ -14,9 +14,9 @@ remain statically verified.
 | Model | Build | Kernel | Chain status |
 |---|---|---|---|
 | **Quest 3S** (`panther`) | `4183210031400610` | `5.10.252-ge3ce31dc3774` | **Static PASS.** Same kernel line/config as Quest 3; AF_UNIX stream reclaim is the default (io_uring remains an override), CFI-valid target, x28 KASLR leak, identical struct layouts. Target JSON: `targets/q3s_4183210031400610.json`. |
-| **Quest 2** (`hollywood`) | `52322490019800150` | `4.19.325-cip132-st16-g01e3f6ad6993` | **Hardware-validated (default mode).** Same 4.19 chain and AF_UNIX reclaim; tuned target uses `timer_ns=8000`, `pool=256`, spin 6000-6300 ns. Phase 1 at attempt 2763 and ROOT at attempt 10420 (111.04 s); SELinux restored. See [VALIDATION.md](VALIDATION.md). |
-| **Quest 2** (`hollywood`) | `52371960030000150` | `4.19.325-cip132-st16-g54e66a0d196d` | **Static PASS / implemented.** Vulnerable race, no-CFI direct `udp_lib_unhash`, x22 KASLR leak, cred leak, 4.19 SELinux layout. The io_uring reclaim is replaced by an AF_UNIX SOCK_STREAM order-3 page-frag reclaim. Target JSON: `targets/q2_52371960030000150.json`. Hardware validation pending. |
-| **Quest Pro** (`seacliff`) | `51583910030000340` | `4.19.325-cip132-st16-g54e66a0d196d` | **Static PASS / implemented.** Same 4.19 chain as Quest 2. Target JSON: `targets/QPro_51583910030000340.json`. Hardware validation pending. |
+| **Quest 2** (`hollywood`) | `52322490019800150` | `4.19.325-cip132-st16-g01e3f6ad6993` | **Hardware-validated (default root and `-M`).** Same 4.19 chain and AF_UNIX reclaim; tuned target uses `timer_ns=8000`, `pool=256`, spin 6000-6300 ns. The Q2 shell's `CapBnd=0xc0` + locked `SECURE_NOROOT` are handled by the 4.19-only Phase 3 (`cap_bset_raise`). Final release run: ROOT at attempt 1519, `cap_bset` raised at attempt 1993 (20.05 s), full Magisk flow and `su` under Enforcing verified. See [VALIDATION.md](VALIDATION.md). |
+| **Quest 2** (`hollywood`) | `52371960030000150` | `4.19.325-cip132-st16-g54e66a0d196d` | **Static PASS / implemented.** Vulnerable race, no-CFI direct `udp_lib_unhash`, x22 KASLR leak, cred leak, 4.19 SELinux layout, and the same `securebits=0x24`/`cap_inheritable=0x28`/`cap_bset=0x40` cred layout; `cap_bset_raise` is enabled in its target JSON. The io_uring reclaim is replaced by an AF_UNIX SOCK_STREAM order-3 page-frag reclaim. Target JSON: `targets/q2_52371960030000150.json`. Hardware validation pending. |
+| **Quest Pro** (`seacliff`) | `51583910030000340` | `4.19.325-cip132-st16-g54e66a0d196d` | **Static PASS / implemented.** Same 4.19 chain as Quest 2, including the same `securebits`/`cap_inheritable`/`cap_bset` cred layout; `cap_bset_raise` is enabled in its target JSON. Target JSON: `targets/QPro_51583910030000340.json`. Hardware validation pending. |
 | **Quest 1** (bonus, `monterey`) | `49845030443200410` | `4.4.205-perf+` | **Not applicable.** UDP bind never sets `SOCK_RCU_FREE`; the image also lacks BTF, `process_preds`, and `selinux_state`. See [QUEST1_STATIC_CHECK.md](QUEST1_STATIC_CHECK.md). |
 
 The chain now has two reclaim paths:
@@ -46,12 +46,18 @@ and uses `pool=256`, `timer_ns=8000`, `max_attempts=60000`. The final default-mo
 reached Phase 1 at attempt 2763 and ROOT at attempt 10420 in 111.04 s, then reloaded the
 policy and restored SELinux Enforcing. This validates the vulnerable race, AF_UNIX
 order-3 reclaim, cred leak, 4.19 SELinux layout and cleanup on hardware for this build.
-On this Q2 the shell capability bounding set is `0xc0`; the root child shell therefore
-cannot write the shell-owned proof file. `-M` post-ex was verified to fail on this build:
-the child shell cannot write the post-ex log and lacks `CAP_SYS_ADMIN` for the
-`/debug_ramdisk` tmpfs mount; no Magisk daemon or `su` starts. Default mode remains the
-validated path. The other 4.19 targets remain pending. Details and logs are in
-[VALIDATION.md](VALIDATION.md).
+On this Q2 the shell capability bounding set is `0xc0` and the shell starts with
+`securebits=0x2f` (locked `SECURE_NOROOT`), unlike Quest 3 where `CapBnd` is full and
+securebits are zero. The 4.19 Q2/Quest Pro targets therefore enable a Phase 3
+`cap_bset_raise` feature; its BTF layout (`cred.securebits=0x24`,
+`cap_inheritable=0x28`, `cap_permitted=0x30`, `cap_effective=0x38`, `cap_bset=0x40`) is
+identical on all four 4.19 boot images in the repo. A second UAF hit writes a pointer mask
+into `cap_bset` and an aligned pointer at `securebits`, clearing `SECURE_NOROOT` while
+placing its high 32 bits in the low half of `cap_inheritable`. The pre-Phase-3 `-M` failure
+(`q2_52322490019800150_magisk_fail.log`) and the final successful run
+(`q2_52322490019800150_magisk_capraise.log`: Phase 1 attempt 120, ROOT 1519, cap raise
+1993, MagiskSU uid 0 under Enforcing) are in [VALIDATION.md](VALIDATION.md). The other 4.19
+targets have the same feature enabled but remain hardware-pending.
 
 ## Exact kernel sources and inputs
 
@@ -351,10 +357,15 @@ data placement and cleanup path independent of the 4.19 SLUB details.
   auto-selection remains by `ro.build.version.incremental`.
 - Target JSONs are still external runtime files and **not embedded**.
 
-## Quest 3 runtime regression with final Macaron
+## Quest 3 runtime regression
 
-Final binary: `macaron`, SHA-256
-`50a43a4e37ca9ece04a13658f0cf4ce3eea7968659ce76f6526722ef07a3748a`.
+The table below was recorded with the pre-Phase-3 binary (`macaron`, SHA-256
+`50a43a4e37ca9ece04a13658f0cf4ce3eea7968659ce76f6526722ef07a3748a`). After adding the
+4.19-only Phase 3, the current release binary (SHA-256
+`d548f2574db321cdeab9f50ee2ff2c62bc37769f428e6a289e9add15428d4417`) was regression-tested
+on Quest 3: `docs/validation/q3_final_capraise_regression.log` shows `cap_bset_raise=0`,
+Phase 1 at attempt 912 (3.71 s), root at attempt 1767 (7.18 s), AF_UNIX default, proof OK,
+and SELinux restored with exact policy caps.
 
 | Log | Command | Result |
 |---|---|---|
@@ -391,11 +402,12 @@ Macaron chain at earlier revisions.
   config, and all layouts/symbols/reclaim inputs match. The remaining unknowns are runtime
   (`perf_event_paranoid`, shell policy, race timing); they are likely to match Quest 3 but
   still need a hardware run.
-- **Quest 2 build `52322490019800150`: hardware-validated.** The follow-up run confirmed
-  the race, AF_UNIX order-3 reclaim, cred leak, 4.19 SELinux layout and policy reload on
-  hardware. The main tuning lesson was that the Quest 3 timer did not transfer; the target
-  needs `timer_ns=8000` and a spin window around 6.0-6.3 us, with a higher attempt budget
-  because the shell/big-core state varies.
+- **Quest 2 build `52322490019800150`: hardware-validated.** The follow-up runs confirmed
+  the race, AF_UNIX order-3 reclaim, cred leak, 4.19 SELinux layout, policy reload, the
+  Phase 3 capability raise and the complete Magisk flow on hardware. The main tuning lesson
+  was that the Quest 3 timer did not transfer; the target needs `timer_ns=8000` and a spin
+  window around 6.0-6.3 us, with a higher attempt budget because the shell/big-core state
+  varies.
 - **Quest 2 build `52371960030000150` / Quest Pro: statically complete, hardware validation
   pending.** No kernel-side primitive is known to be missing: the vulnerable race, direct
   `udp_lib_unhash`, x22 KASLR leak, cred leak, 4.19 SELinux layout, AF_UNIX order-3 reclaim,
@@ -424,10 +436,13 @@ Macaron chain at earlier revisions.
 - **AF_UNIX reclaim timing:** validated on Quest 3 and on Quest 2 build `52322490019800150`
   (including a diagnostic readback of modified fake pages); the other 4.19 builds remain
   a hardware test.
-- **Q2 capability bounding set:** the validated Quest 2 shell has `CapBnd=0xc0`; root
-  children cannot retain `CAP_DAC_OVERRIDE`/`CAP_SYS_ADMIN`. The shell-owned proof write
-  fails, and `-M` post-ex was verified to fail (log write and `/debug_ramdisk` tmpfs
-  mount). This does not affect the default root/SELinux-restore result.
+- **Q2 capability raise:** the validated Quest 2 shell has `CapBnd=0xc0` and locked
+  `SECURE_NOROOT`; Phase 3 (`cap_bset_raise`) is what makes the exec'd root child retain
+  `CAP_DAC_OVERRIDE`/`CAP_SYS_ADMIN` and enables `-M` (hardware-validated on build
+  `52322490019800150`). The two 4.19 pointer-mask sources depend on runtime KASLR/slab
+  address bits; the Q2 hardware run validated the current selector, and a boot that cannot
+  supply every critical bit after 64 cred candidates still proceeds with its best union
+  (and reports the missing caps). The other 4.19 builds have not yet been run.
 - The chain assumes `perf_event_paranoid` permits the initial tracepoint open and, after
   SELinux is permissive, `exclude_kernel=0` for the cred leak. The loaded policies allow
   `shell shell:perf_event { open read write }`, but the sysctl value is runtime state.

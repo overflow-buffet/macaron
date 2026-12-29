@@ -52,11 +52,18 @@
 > A diagnostic benign-hlist probe confirmed real UAF callbacks at spin 6200 ns, and an
 > earlier tuned run rooted at attempt 6732. The big-core cap varied from 1.4784 to
 > 1.3824 GHz, so the target sweeps 6000-6300 ns with `max_attempts=60000`. The Q2 shell
-> has `CapBnd=0xc0`, so the root child shell cannot write the shell-owned proof; `-M`
-> post-ex was verified to fail (post-ex log write and tmpfs mount blocked; no magiskd/su).
-> Logs: `docs/validation/q2_52322490019800150_*.log`;
-> details in `docs/VALIDATION.md`. Quest 3S, Quest 2 build `52371960030000150` and Quest
-> Pro remain pending.
+> also has `CapBnd=0xc0` and locked `securebits=0x2f` (`SECURE_NOROOT`). A pre-Phase-3
+> `-M` run failed because the root child lost capabilities on exec. The 4.19-only Phase 3
+> (`kernel.features.cap_bset_raise`) re-leaks the root cred, performs a second UAF hit to
+> raise `cap_bset`, and writes an aligned pointer at `securebits` (clearing `SECURE_NOROOT`
+> and filling the low half of `cap_inheritable`). The final release `-M` run succeeded:
+> Phase 1 attempt 120, ROOT 1519, `cap_bset` raised 1993 (20.05 s), Magisk policy load and
+> `magiskd` confirmed, manager installed, MagiskSU granted, SELinux Enforcing restored, and
+> `su` returned uid 0 in `u:r:magisk:s0`. Logs:
+> `docs/validation/q2_52322490019800150_magisk_capraise.log` (plus the earlier failure log
+> `q2_52322490019800150_magisk_fail.log` and tuning logs); details in
+> `docs/VALIDATION.md`. Quest 3S, Quest 2 build `52371960030000150` and Quest Pro remain
+> pending (the latter two have `cap_bset_raise` enabled in their targets).
 >
 > The sections below are the chronological engineering log from earlier in development.
 > The "Best current final-chain design", "Exact immediate next steps" and references to
