@@ -13,6 +13,7 @@ remain statically verified.
 
 | Model | Build | Kernel | Chain status |
 |---|---|---|---|
+| **Quest 3** (`eureka`) | `52433670048800520` | `5.10.246-gd018cc32fc4f` | **Hardware-validated (default root and `-M`).** Target from the remote Q3/3S/XSE pack, `cap_bset_raise` off; bootloader-unlocked test unit started at uid 2000 / Enforcing. Default: Phase 1 attempt 222, ROOT attempt 681 (2.43 s); `-M`: Phase 1 498, ROOT 1071 (3.80 s), MagiskSU uid 0 under Enforcing. See [VALIDATION.md](VALIDATION.md). |
 | **Quest 3S** (`panther`) | `4183210031400610` | `5.10.252-ge3ce31dc3774` | **Static PASS.** Same kernel line/config as Quest 3; AF_UNIX stream reclaim is the default (io_uring remains an override), CFI-valid target, x28 KASLR leak, identical struct layouts. Target JSON: `targets/q3s_4183210031400610.json`. |
 | **Quest 2** (`hollywood`) | `52322490019800150` | `4.19.325-cip132-st16-g01e3f6ad6993` | **Hardware-validated (default root and `-M`).** Same 4.19 chain and AF_UNIX reclaim; tuned target uses `timer_ns=8000`, `pool=256`, spin 6000-6300 ns. The Q2 shell's `CapBnd=0xc0` + locked `SECURE_NOROOT` are handled by the 4.19-only Phase 3 (`cap_bset_raise`). Final release run: ROOT at attempt 1519, `cap_bset` raised at attempt 1993 (20.05 s), full Magisk flow and `su` under Enforcing verified. See [VALIDATION.md](VALIDATION.md). |
 | **Quest 2** (`hollywood`) | `52371960030000150` | `4.19.325-cip132-st16-g54e66a0d196d` | **Static PASS / implemented.** Vulnerable race, no-CFI direct `udp_lib_unhash`, x22 KASLR leak, cred leak, 4.19 SELinux layout, and the same `securebits=0x24`/`cap_inheritable=0x28`/`cap_bset=0x40` cred layout; `cap_bset_raise` is enabled in its target JSON. The io_uring reclaim is replaced by an AF_UNIX SOCK_STREAM order-3 page-frag reclaim. Target JSON: `targets/q2_52371960030000150.json`. Hardware validation pending. |
@@ -58,6 +59,25 @@ placing its high 32 bits in the low half of `cap_inheritable`. The pre-Phase-3 `
 (`q2_52322490019800150_magisk_capraise.log`: Phase 1 attempt 120, ROOT 1519, cap raise
 1993, MagiskSU uid 0 under Enforcing) are in [VALIDATION.md](VALIDATION.md). The other 4.19
 targets have the same feature enabled but remain hardware-pending.
+
+## Quest 3 build `52433670048800520` hardware validation update
+
+Quest 3 build `52433670048800520` (kernel `5.10.246-gd018cc32fc4f`) was tested on a
+bootloader-unlocked `eureka` unit (`ro.boot.verifiedbootstate=orange`,
+`ro.boot.flash.locked=0`), starting from uid 2000, `u:r:shell:s0`, SELinux Enforcing and
+`CapBnd=000001ffffffffff`. The target came from the remote Quest 3 / 3S / XSE target pack
+(`targets/q3_52433670048800520.json`), with `cfi=true`, `io_uring=true`,
+`af_unix_stream=true`, and no Phase 3 (`cap_bset_raise` absent/false). The release binary
+completed both modes with exit code 0:
+
+- default: Phase 1 attempt 222 (0.80 s), ROOT attempt 681 (Phase 2 459, 2.43 s), proof OK,
+  SELinux restored Enforcing (`q3_52433670048800520_default.log`);
+- `-M`: Phase 1 attempt 498 (1.76 s), ROOT attempt 1071 (Phase 2 573, 3.80 s), Magisk
+  policy load confirmed, `magiskd` up, manager installed, MagiskSU uid 2000/0, SELinux
+  restored Enforcing, and `su` returned uid 0 in `u:r:magisk:s0`
+  (`q3_52433670048800520_magisk.log`).
+
+Details are in [VALIDATION.md](VALIDATION.md); logs are under `docs/validation/`.
 
 ## Exact kernel sources and inputs
 
@@ -402,6 +422,10 @@ Macaron chain at earlier revisions.
   config, and all layouts/symbols/reclaim inputs match. The remaining unknowns are runtime
   (`perf_event_paranoid`, shell policy, race timing); they are likely to match Quest 3 but
   still need a hardware run.
+- **Quest 3 build `52433670048800520`: hardware-validated.** The target from the remote
+  target pack completed default mode and `-M` on a bootloader-unlocked test unit starting
+  from the same unprivileged shell/Enforcing state; it uses the existing 5.10 chain with
+  `cap_bset_raise` disabled.
 - **Quest 2 build `52322490019800150`: hardware-validated.** The follow-up runs confirmed
   the race, AF_UNIX order-3 reclaim, cred leak, 4.19 SELinux layout, policy reload, the
   Phase 3 capability raise and the complete Magisk flow on hardware. The main tuning lesson

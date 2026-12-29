@@ -4,10 +4,12 @@
 escalates to uid 0 / gid 0, then restores SELinux to Enforcing cleanly (or, with `-M`,
 starts fuguquest-style Singularity Magisk first). Validated on a pristine shell-domain
 boot with no root-only setup. **Quest 2 build `52322490019800150` is hardware-validated**
-(root and `-M` Magisk post-ex on a Quest 2 after 8 us timer/spin tuning and the 4.19-only
-Phase 3 capability raise; see [docs/VALIDATION.md](docs/VALIDATION.md)). Quest 3S, the
-other Quest 2 build and Quest Pro remain statically implemented with their own target JSONs
-and reclaim selection.
+and **Quest 3 build `52433670048800520` is also hardware-validated**, including `-M`
+Magisk post-ex on both (the Quest 2 run needed 8 us timer/spin tuning and the 4.19-only
+Phase 3 capability raise; the second Quest 3 build was tested on an unlocked-bootloader
+unit starting from uid 2000 / Enforcing; see [docs/VALIDATION.md](docs/VALIDATION.md)).
+Quest 3S, the other Quest 2 build and Quest Pro remain statically implemented with their
+own target JSONs and reclaim selection.
 **AF_UNIX SOCK_STREAM page-fragment reclaim is the default on every target**; the 5.10
 Quest 3/3S targets retain `--reclaim io_uring` as an opt-in path.
 A bonus Quest 1 check found its **4.4.205 kernel is not applicable**: UDP bind never sets
@@ -22,6 +24,7 @@ A bonus Quest 1 check found its **4.4.205 kernel is not applicable**: UDP bind n
 | Result | uid 0 / gid 0; arbitrary kernel writes → SELinux permissive → cred leak → capability forgery → root |
 | Post-ex | SELinux restored (`initialized=1`, exact policycaps, `enforcing=1`); optional Singularity Magisk (`-M`) |
 | Target data | runtime target JSON (`-t`), **not embedded** — adding a firmware needs no rebuild |
+| Also validated | Quest 3 build `52433670048800520` / `5.10.246-gd018cc32fc4f` and Quest 2 build `52322490019800150` / `4.19.325-cip132-st16-g01e3f6ad6993`; default root and `-M` |
 | Other models | Quest 3S (5.10) and Quest 2 / Quest Pro (4.19) target JSONs included; all use the AF_UNIX stream reclaim by default; Quest 2 build `52322490019800150` is hardware-validated, while Quest 3S, Quest 2 build `52371960030000150` and Quest Pro remain statically implemented — see [static verification](docs/STATIC_VERIFICATION.md) |
 | Quest 1 (bonus) | **Not supported** — 4.4.205; UDP bind never sets `SOCK_RCU_FREE`; no BTF, `process_preds`, or `selinux_state` — see [Quest 1 static check](docs/QUEST1_STATIC_CHECK.md) |
 
@@ -45,9 +48,10 @@ adb shell /data/local/tmp/macaron -t /data/local/tmp/targets -M
 
 `-t` is **required**: the target JSON is read from disk at runtime, so a new firmware
 target is just another JSON in `targets/` (created by the gather script) — no rebuild.
-`targets/` currently contains the Quest 3, Quest 3S, two Quest 2 builds
-(`52371960030000150` and `52322490019800150`), and Quest Pro JSONs; on a
-device the directory auto-selects the matching build. An explicit target file whose
+`targets/` contains the primary Quest 3, Quest 3S, two Quest 2 builds
+(`52371960030000150` and `52322490019800150`), and Quest Pro JSONs, plus the larger
+Quest 3 / 3S / XSE target pack pulled from the remote repository; on a device the
+directory auto-selects the matching build. An explicit target file whose
 `device.build_incremental` does not match the connected device is refused before the
 exploit runs.
 
@@ -366,6 +370,8 @@ the Q2/Quest Pro Phase 3 change; the top row is the current release binary.
 
 | Log | Mode | Phase 1 | Root | Result |
 |---|---|---|---|---|
+| `q3_52433670048800520_default.log` | release `macaron`, new Quest 3 build `52433670048800520`, `-t <file>` | attempt 222 (0.80 s) | attempt 681 (phase2 459, 2.43 s) | AF_UNIX default; proof OK; SELinux restored with exact caps |
+| `q3_52433670048800520_magisk.log` | release `macaron`, new Quest 3 build `52433670048800520`, `-t <file> -M` | attempt 498 (1.76 s) | attempt 1071 (phase2 573, 3.80 s) | Magisk policy load confirmed, `magiskd` up, manager installed, MagiskSU uid 2000/0, `su` uid 0 under Enforcing |
 | `q3_final_capraise_regression.log` | release `macaron` (Phase 3 enabled only for 4.19), `-t <file>` | attempt 912 (3.71 s) | attempt 1767 (phase2 855, 7.18 s) | `cap_bset_raise=0`; AF_UNIX default; root proof OK; SELinux restored with exact caps |
 | `macaron_default_afunix_q3.log` | final `macaron`, `-t <file>` (auto → AF_UNIX default) | attempt 390 (1.60 s) | attempt 743 (phase2 353, 3.05 s) | policy reload, Enforcing restored with exact caps, crash buffer empty, `macaron_root_proof` OK |
 | `macaron_io_uring_override_q3.log` | final `macaron`, `--reclaim io_uring` (opt-in) | attempt 29 (0.12 s) | attempt 90 (0.38 s) | io_uring path still works when explicitly selected |
@@ -417,7 +423,8 @@ it drove the default switch: `auto` now selects AF_UNIX on every target, while
 ## Requirements
 
 - Meta Quest 3 on a build/kernel covered by a target JSON (hardware-validated:
-  `53145330044500520` / `5.10.252-ge3ce31dc3774`). Quest 3S build `4183210031400610`
+  `53145330044500520` / `5.10.252-ge3ce31dc3774`, plus `52433670048800520` /
+  `5.10.246-gd018cc32fc4f`). Quest 3S build `4183210031400610`
   is statically implemented (not hardware-tested). Quest 2 build `52322490019800150`
   is hardware-validated for both default root and `-M` Magisk post-ex with its tuned target
   (see `docs/VALIDATION.md`). Quest 2 build `52371960030000150` and Quest Pro

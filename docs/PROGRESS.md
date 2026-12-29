@@ -65,6 +65,17 @@
 > `docs/VALIDATION.md`. Quest 3S, Quest 2 build `52371960030000150` and Quest Pro remain
 > pending (the latter two have `cap_bset_raise` enabled in their targets).
 >
+> **Quest 3 build `52433670048800520` hardware update (2026-12-29):** A second,
+> bootloader-unlocked Quest 3 (`eureka`, serial `2G0YC5ZG4F069M`, kernel
+> `5.10.246-gd018cc32fc4f`) was tested from uid 2000 / Enforcing with the normal full
+> `CapBnd`, using the target from the remote Quest 3 / 3S / XSE pack. Default mode:
+> Phase 1 attempt 222 (0.80 s), ROOT attempt 681 (2.43 s), SELinux restored. `-M`:
+> Phase 1 attempt 498 (1.76 s), ROOT attempt 1071 (3.80 s), Magisk policy load confirmed,
+> `magiskd` up, manager installed, MagiskSU granted to uid 2000/0, SELinux Enforcing
+> restored, and `su` returned uid 0 in `u:r:magisk:s0`. Logs:
+> `docs/validation/q3_52433670048800520_default.log` and
+> `q3_52433670048800520_magisk.log`; details in `docs/VALIDATION.md`.
+>
 > The sections below are the chronological engineering log from earlier in development.
 > The "Best current final-chain design", "Exact immediate next steps" and references to
 > `analysis/`, `dev/` and `boot_unpack/` in them describe the development workspace, which
