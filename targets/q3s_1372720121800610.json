@@ -1,0 +1,132 @@
+{
+  "schema": 1,
+  "name": "q3s_1372720121800610",
+  "description": "Quest 3S (panther), build 1372720121800610, kernel 5.10.233-09457-gafa0ae0a8766",
+  "device": {
+    "model": "Quest 3S",
+    "codename": "panther",
+    "build_incremental": "1372720121800610",
+    "security_patch": "2025-05-06",
+    "kernel_release": "5.10.233-09457-gafa0ae0a8766",
+    "kernel_banner": "Linux version 5.10.233-09457-gafa0ae0a8766 (nobody@android-build) (Android (8508608, based on r450784e) clang version 14.0.7 (https://android.googlesource.com/toolchain/llvm-project 4c603efb0cca074e9238af8b4106c30add4418f6), LLD 14.0.7) #1 SMP PREEMPT Thu Oct 16 22:40:47 PDT 2025\n",
+    "architecture": "aarch64"
+  },
+  "provenance": {
+    "input_sha256": "92e5cb63d4b4e96b4a2e915e74c2315d57481cbc209c2cd67d88bb4b6bb9648a",
+    "kernel_sha256": "a2e8ba8290a34acdf73c6b15160b2471df82f6772421d878c34c9be75211a89f",
+    "vmlinux_elf_sha256": "b7f416f739124bd3353aa39d09b46bc4be0a41ac16f662391bda859349c407db",
+    "btf_sha256": "da92fe14ce81bd9dd68e5c9dda9fca36f22ce4c7086781d7e1aec5e41062ed6c",
+    "btf_source": "kernel+0x207b04c",
+    "input_format": "android_boot",
+    "kernel_offset": "0x1000",
+    "kernel_size": "0x295fa00",
+    "symbol_base": "0xffffffc008000000"
+  },
+  "kernel": {
+    "text_static": "0xffffffc008000000",
+    "kaslr_leak_register": "x28",
+    "kaslr_alignment": "0x200000",
+    "features": {
+      "cfi": true,
+      "io_uring": true,
+      "af_unix_stream": true
+    },
+    "symbols": {
+      "ctype": "0x1f13112",
+      "sk_data_ready_target": "0x143eeb0",
+      "udp_lib_unhash": "0x1096928",
+      "udp_prot": "0x28aab20",
+      "init_net": "0x28b4d00",
+      "selinux_state": "0x29b3838",
+      "modprobe_path": "0x27465a0",
+      "prepare_creds": "0x2002fc",
+      "kmem_cache_alloc": "0x4ab7dc",
+      "prepare_creds_alloc_callsite": "0x200320",
+      "kptr_restrict": "0x272aa2c"
+    }
+  },
+  "structs": {
+    "cred": {
+      "size": "0xa8",
+      "alloc_size": "0xc0",
+      "fields": {
+        "cap_permitted": "0x30",
+        "cap_effective": "0x38"
+      }
+    },
+    "sock_common": {
+      "size": "0x88",
+      "fields": {
+        "skc_family": "0x10",
+        "skc_portaddr_node": "0x18",
+        "skc_prot": "0x28",
+        "skc_net": "0x30",
+        "skc_flags": "0x60",
+        "skc_node": "0x68",
+        "skc_refcnt": "0x80"
+      }
+    },
+    "sock": {
+      "size": "0x348",
+      "fields": {
+        "sk_receive_queue": "0xd0",
+        "sk_rmem_alloc": "0xe8",
+        "sk_forward_alloc": "0x100",
+        "sk_rcvbuf": "0x10c",
+        "sk_filter": "0x110",
+        "sk_data_ready": "0x2b8",
+        "sk_reuseport_cb": "0x2e0"
+      }
+    },
+    "sk_buff_head": {
+      "size": "0x18",
+      "fields": {
+        "prev": "0x8",
+        "lock": "0x14"
+      }
+    },
+    "inet_sock": {
+      "size": "0x418",
+      "fields": {
+        "cmsg_flags": "0x356"
+      }
+    },
+    "udp_sock": {
+      "size": "0x4c0"
+    },
+    "selinux_state": {
+      "size": "0x88",
+      "fields": {
+        "enforcing": "0x0",
+        "checkreqprot": "0x1",
+        "initialized": "0x2",
+        "policycap": "0x3",
+        "android_netlink_route": "0xb",
+        "android_netlink_getneigh": "0xc",
+        "status_page": "0x10",
+        "avc": "0x48",
+        "policy": "0x50"
+      }
+    }
+  },
+  "heap": {
+    "fake_page_size": "0x8000",
+    "fake_slot_size": "0x4c0",
+    "attr_len": "0x2000"
+  },
+  "exploit": {
+    "max_attempts": 200000,
+    "pool": 512,
+    "scans": 64,
+    "close_delay_us": 100,
+    "spray": 8,
+    "spin_base_ns": 1700,
+    "spin_step_ns": 25,
+    "spin_period": 21,
+    "timer_ns": 2000,
+    "cap_value_addend": "0x2f",
+    "init_ptr_addend": "0x61",
+    "scratch_addend": "0xe0",
+    "v2_delta": "0x20"
+  }
+}
