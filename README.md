@@ -3,11 +3,12 @@
 **Status: WORKING.** Unprivileged `shell` (uid 2000, `u:r:shell:s0`, SELinux Enforcing)
 escalates to uid 0 / gid 0, then restores SELinux to Enforcing cleanly (or, with `-M`,
 starts fuguquest-style Singularity Magisk first). Validated on a pristine shell-domain
-boot with no root-only setup. **Quest 3S, Quest 2 and Quest Pro are statically implemented**
-with their own target JSONs and reclaim selection. **AF_UNIX SOCK_STREAM page-fragment
-reclaim is now the default on every target**; the 5.10 Quest 3/3S targets retain
-`--reclaim io_uring` as an opt-in path. Hardware validation is pending for 3S/2/Pro. See
-[docs/STATIC_VERIFICATION.md](docs/STATIC_VERIFICATION.md).
+boot with no root-only setup. **Quest 2 build `52322490019800150` is hardware-validated**
+(root reached on a Quest 2 after 8 us timer/spin tuning; see
+[docs/VALIDATION.md](docs/VALIDATION.md)). Quest 3S, the other Quest 2 build and Quest Pro
+remain statically implemented with their own target JSONs and reclaim selection.
+**AF_UNIX SOCK_STREAM page-fragment reclaim is the default on every target**; the 5.10
+Quest 3/3S targets retain `--reclaim io_uring` as an opt-in path.
 A bonus Quest 1 check found its **4.4.205 kernel is not applicable**: UDP bind never sets
 `SOCK_RCU_FREE`, and the image also lacks BTF, `process_preds`, and `selinux_state`; see
 [docs/QUEST1_STATIC_CHECK.md](docs/QUEST1_STATIC_CHECK.md).
@@ -20,7 +21,7 @@ A bonus Quest 1 check found its **4.4.205 kernel is not applicable**: UDP bind n
 | Result | uid 0 / gid 0; arbitrary kernel writes → SELinux permissive → cred leak → capability forgery → root |
 | Post-ex | SELinux restored (`initialized=1`, exact policycaps, `enforcing=1`); optional Singularity Magisk (`-M`) |
 | Target data | runtime target JSON (`-t`), **not embedded** — adding a firmware needs no rebuild |
-| Other models | Quest 3S (5.10) and Quest 2 / Quest Pro (4.19) target JSONs included; all use the AF_UNIX stream reclaim by default; statically implemented, hardware validation pending — see [static verification](docs/STATIC_VERIFICATION.md) |
+| Other models | Quest 3S (5.10) and Quest 2 / Quest Pro (4.19) target JSONs included; all use the AF_UNIX stream reclaim by default; Quest 2 build `52322490019800150` is hardware-validated, while Quest 3S, Quest 2 build `52371960030000150` and Quest Pro remain statically implemented — see [static verification](docs/STATIC_VERIFICATION.md) |
 | Quest 1 (bonus) | **Not supported** — 4.4.205; UDP bind never sets `SOCK_RCU_FREE`; no BTF, `process_preds`, or `selinux_state` — see [Quest 1 static check](docs/QUEST1_STATIC_CHECK.md) |
 
 ## Quick start
@@ -272,6 +273,12 @@ without any rebuild.
 same 4.19 `sock`/`udp_sock`/`selinux_state` sizes and direct `udp_lib_unhash` target, with
 its own symbol offsets and pointer addends.
 
+This is the target hardware-validated on a Quest 2. The 2 us timer inherited from Quest 3
+did not hit on 4.19; `timer_ns=8000` with a spin window around 6.1 us did. The target
+defaults to `pool=256`, `timer_ns=8000`, `spin_base_ns=6000`, `spin_step_ns=25`,
+`spin_period=13` (6000-6300 ns) and `max_attempts=60000`. See
+[docs/VALIDATION.md](docs/VALIDATION.md) for the tuning history and logs.
+
 ## Exploit chain details
 
 1. **KASLR leak (unprivileged).** A malformed perf tracepoint filter (255
@@ -339,6 +346,18 @@ filenames; the final binary is `macaron`.
 | `magisk_postex_test.log` | dev Magisk test | attempt 3866 | attempt 3974 | Magisk startup succeeded; manager installed later via `su`; `su` works under Enforcing |
 | `kprobe_fake_path_trace.log` | dev trace | — | — | kprobe proof that the fake socket reaches `udp_lib_unhash` with `pprev=cred+56 next=cap_val ref=0x100` |
 
+Quest 2 hardware validation (build `52322490019800150`, kernel
+`4.19.325-cip132-st16-g01e3f6ad6993`): with the final tuned target, default mode reached
+Phase 1 at attempt 2763 (spin 6125 ns) and ROOT at attempt 10420 in 111.04 s, then reloaded
+the stock policy and restored Enforcing. An earlier tuned run (`-S 6175 -W 25 -P 3`) rooted
+at attempt 6732 in 70.82 s; another five-bucket run rooted at attempt 5372. Logs:
+`q2_52322490019800150_root.log`, `q2_52322490019800150_root_6200.log`,
+`q2_52322490019800150_root_5bucket.log`, `q2_52322490019800150_uaf_probe.log`,
+`q2_52322490019800150_t8000_sweep.log`, `q2_52322490019800150_t2000_sweep.log`. The shell
+child on this Q2 has capability bounding set `0xc0` (only SETUID/SETGID), so the
+shell-owned proof file write fails and `-M` post-ex was not validated; root itself is
+proven by `uid=0` and the policy reload. See `docs/VALIDATION.md`.
+
 The delivered `macaron` binary was built from this tree with `build.sh`; its SHA-256 is
 `50a43a4e37ca9ece04a13658f0cf4ce3eea7968659ce76f6526722ef07a3748a` (see `SHA256SUMS`).
 The Quest 2/Pro targets were not run on the Quest 3; an explicit wrong-build target is
@@ -355,10 +374,10 @@ it drove the default switch: `auto` now selects AF_UNIX on every target, while
 
 - Meta Quest 3 on a build/kernel covered by a target JSON (hardware-validated:
   `53145330044500520` / `5.10.252-ge3ce31dc3774`). Quest 3S build `4183210031400610`
-  is statically implemented (not hardware-tested). Quest 2 (`52371960030000150`,
-  `52322490019800150`) and Quest Pro (`51583910030000340`) are also statically
-  implemented with the AF_UNIX
-  stream order-3 reclaim, but have not been run on hardware.
+  is statically implemented (not hardware-tested). Quest 2 build `52322490019800150`
+  is hardware-validated with its tuned target (see `docs/VALIDATION.md`). Quest 2 build
+  `52371960030000150` and Quest Pro (`51583910030000340`) are statically implemented with
+  the AF_UNIX stream order-3 reclaim, but have not been run on hardware.
 - Target JSON for your firmware, generated by `tools/gather_target.py`.
 - Normal ADB access as `shell` (uid 2000). No root, kprobes or writable system partition.
 - All targets need `CONFIG_PREEMPT=y`, `CONFIG_UNIX`/SOCK_STREAM, order-3 UDP slabs, and
@@ -388,8 +407,11 @@ it drove the default switch: `auto` now selects AF_UNIX on every target, while
   invariants and refuses inconsistent JSONs.
 - A development run that wrote `security_hook_heads` (which is `__ro_after_init`) hung the
   device; the final exploit does not touch it.
-- All targets now default to the AF_UNIX stream order-3 reclaim. Quest 2 and Quest Pro have
-  been statically verified but no 4.19 hardware was available for end-to-end runs. The
+- All targets now default to the AF_UNIX stream order-3 reclaim. Quest 2 build
+  `52322490019800150` is hardware-validated with the tuned timer/spin target; Quest 2
+  build `52371960030000150` and Quest Pro remain statically verified. On the validated
+  Q2 the root child shell's capability bounding set is `0xc0`, limiting the proof-file
+  write and `-M` post-ex; see `docs/VALIDATION.md`. The
   Quest 3 benchmark (19 runs per mode) had two device reboots on the opt-in io_uring path
   and none on AF_UNIX; io_uring remains available via `--reclaim io_uring`. The 4.19
   `selinux_state` layout is supported by the loader; see
@@ -401,11 +423,11 @@ it drove the default switch: `auto` now selects AF_UNIX on every target, while
 |---|---|
 | `macaron.c` / `macaron` | final exploit source / static aarch64 binary (post-ex assets embedded; targets not embedded) |
 | `build.sh` | WSL build script (NDK r27.3; `llvm-objcopy` embeds the Magisk assets) |
-| `targets/` | target JSONs: Quest 3 (validated), Quest 3S (static PASS), Quest 2 / Quest Pro (AF_UNIX reclaim, static PASS) |
+| `targets/` | target JSONs: Quest 3 and Quest 2 build `52322490019800150` (hardware-validated), Quest 3S and other Quest 2 / Quest Pro (static PASS, AF_UNIX reclaim) |
 | `tools/gather_target.py` | boot image → target JSON gather tool |
 | `postex/postex.sh` | Magisk post-ex driver (adapted from fuguquest) |
 | `postex/assets/` | vendored Singularity Magisk APK + `singularity_magisk.sh`, MIT license, provenance README |
-| `docs/VALIDATION.md`, `docs/validation/` | Quest 3 hardware validation summary and run logs |
+| `docs/VALIDATION.md`, `docs/validation/` | Quest 3 and Quest 2 build `52322490019800150` hardware validation summary and run logs |
 | `docs/STATIC_VERIFICATION.md` | cross-model static verification (Quest 3S/2/Pro) and reclaim analysis |
 | `docs/QUEST1_STATIC_CHECK.md` | bonus Quest 1 (4.4.205) static check — current chain not applicable |
 | `docs/RECLAIM_BENCHMARK.md`, `docs/validation/macaron_bench/` | io_uring vs AF_UNIX benchmark and per-run logs |

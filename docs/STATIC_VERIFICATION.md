@@ -3,15 +3,18 @@
 Scope: statically verify the CVE-2026-98276 chain on the latest OTA boot images in
 `../other_firmwares/`, adapt the target JSON/gather tooling, and add a reclaim primitive for
 the 4.19 Quest 2 / Quest Pro kernels. The connected Quest 3 (5.10) was used for regression
-tests, including a forced run of the new AF_UNIX reclaim. **No Quest 3S, Quest 2 or Quest
-Pro hardware was available**, so those models are statically verified and their end-to-end
-runs remain pending.
+tests, including a forced run of the new AF_UNIX reclaim. At the time of this static pass
+no Quest 3S, Quest 2 or Quest Pro hardware was available. Follow-up hardware validation of
+**Quest 2 build `52322490019800150`** is summarized below and recorded in
+[VALIDATION.md](VALIDATION.md); Quest 3S, Quest 2 build `52371960030000150` and Quest Pro
+remain statically verified.
 
 ## Verdict
 
 | Model | Build | Kernel | Chain status |
 |---|---|---|---|
 | **Quest 3S** (`panther`) | `4183210031400610` | `5.10.252-ge3ce31dc3774` | **Static PASS.** Same kernel line/config as Quest 3; AF_UNIX stream reclaim is the default (io_uring remains an override), CFI-valid target, x28 KASLR leak, identical struct layouts. Target JSON: `targets/q3s_4183210031400610.json`. |
+| **Quest 2** (`hollywood`) | `52322490019800150` | `4.19.325-cip132-st16-g01e3f6ad6993` | **Hardware-validated (default mode).** Same 4.19 chain and AF_UNIX reclaim; tuned target uses `timer_ns=8000`, `pool=256`, spin 6000-6300 ns. Phase 1 at attempt 2763 and ROOT at attempt 10420 (111.04 s); SELinux restored. See [VALIDATION.md](VALIDATION.md). |
 | **Quest 2** (`hollywood`) | `52371960030000150` | `4.19.325-cip132-st16-g54e66a0d196d` | **Static PASS / implemented.** Vulnerable race, no-CFI direct `udp_lib_unhash`, x22 KASLR leak, cred leak, 4.19 SELinux layout. The io_uring reclaim is replaced by an AF_UNIX SOCK_STREAM order-3 page-frag reclaim. Target JSON: `targets/q2_52371960030000150.json`. Hardware validation pending. |
 | **Quest Pro** (`seacliff`) | `51583910030000340` | `4.19.325-cip132-st16-g54e66a0d196d` | **Static PASS / implemented.** Same 4.19 chain as Quest 2. Target JSON: `targets/QPro_51583910030000340.json`. Hardware validation pending. |
 | **Quest 1** (bonus, `monterey`) | `49845030443200410` | `4.4.205-perf+` | **Not applicable.** UDP bind never sets `SOCK_RCU_FREE`; the image also lacks BTF, `process_preds`, and `selinux_state`. See [QUEST1_STATIC_CHECK.md](QUEST1_STATIC_CHECK.md). |
@@ -29,6 +32,24 @@ io_uring. `--reclaim io_uring` or `--reclaim af_unix` forces a mode. An explicit
 whose `device.build_incremental` differs from the connected device is refused before the
 exploit runs.
 
+## Quest 2 hardware validation update
+
+Quest 2 build `52322490019800150` (kernel `4.19.325-cip132-st16-g01e3f6ad6993`) was
+tested on a real `hollywood` unit over an adb bridge. The target was gathered from its boot
+image and has the same 4.19 `sock`/`udp_sock`/`selinux_state` sizes and direct
+`udp_lib_unhash` target as the earlier Quest 2 target. The inherited Quest 3 timing
+(`timer_ns=2000`) did not hit; with `timer_ns=8000` the target landed Phase 1 at attempt
+12081 (spin 6000 ns), and a diagnostic benign-hlist build confirmed real UAF callbacks at
+spin 6200 ns. A narrow tuned run then rooted at attempt 6732. Because the big-core
+frequency cap varied between 1.4784 and 1.3824 GHz, the final target sweeps 6000-6300 ns
+and uses `pool=256`, `timer_ns=8000`, `max_attempts=60000`. The final default-mode run
+reached Phase 1 at attempt 2763 and ROOT at attempt 10420 in 111.04 s, then reloaded the
+policy and restored SELinux Enforcing. This validates the vulnerable race, AF_UNIX
+order-3 reclaim, cred leak, 4.19 SELinux layout and cleanup on hardware for this build.
+On this Q2 the shell capability bounding set is `0xc0`; the root child shell therefore
+cannot write the shell-owned proof file and `-M` post-ex was not validated. The other 4.19
+targets remain pending. Details and logs are in [VALIDATION.md](VALIDATION.md).
+
 ## Exact kernel sources and inputs
 
 The user-provided source trees match the boot images:
@@ -41,18 +62,23 @@ The user-provided source trees match the boot images:
 
 Boot images were read from `other_firmwares/`; the original ZIPs were not modified. The
 Quests 2/Pro OTA payloads were also unpacked to inspect the loaded `odm` SELinux policy.
+Quest 2 build `52322490019800150` was gathered directly from its OTA boot image; its
+embedded BTF and `vmlinux-to-elf` symbols supplied the layout/offsets (the user-provided
+source tree corresponds to the older Quest 2 build).
 
 | Model | Boot image | Input SHA-256 | Kernel SHA-256 |
 |---|---|---|---|
 | Quest 3 (baseline) | `q3_target_firmware/payload_bin_dumped/boot.img` | `2b4e3a41e24271b3109f1a2129ef6caf86ca632bc1783c6e2b239937f8f2a9a0` | `2170ae172b4758ea5a3fb54c3a95eb322a38f409ea5b905d06d1c49c8a9d6ac8` |
 | Quest 3S | `q3s_4183210031400610_boot.img` | `ac0c3bf29de260962f74f9f1b3e1286a631e271b89afa01825f56b7153a493f3` | `a110c61753aec31aae1b970839d0149a71c8d916c90f0fe087039a81c78dc993` |
-| Quest 2 | `q2_52371960030000150_boot.img` | `60c086999f57936defaa6ce2448e3fc4587600fa578e3374f11c3569d1a22ed3` | `37cc00bb2ade2cb5b7db4f67ebcace4adfaae0d94853eefb6251d96722bb4209` |
+| Quest 2 (`52371960030000150`) | `q2_52371960030000150_boot.img` | `60c086999f57936defaa6ce2448e3fc4587600fa578e3374f11c3569d1a22ed3` | `37cc00bb2ade2cb5b7db4f67ebcace4adfaae0d94853eefb6251d96722bb4209` |
+| Quest 2 (`52322490019800150`) | `other_firmwares/q2_52322490019800150_boot.img` | `141185265ba8d6773f6aa7d4b435759bafbf3a459dd8ec3bcb8c63cee88b3d49` | `df83c46c376b29f17c04a389c13c9a472fc1133cb87ba900b08a6e6559b571e3` |
 | Quest Pro | `QPro_51583910030000340_boot.img` | `90d9b66cd5e0e148a0f6e8df61d9b412f575c8316a0f701aafcff7f86395c05b` | `84a167f60abec7fa28151e8f065f34a9024159914ad124aa8afca4beb167fa59` |
 
 Kernel banners (clang 14.0.7 / LLD 14.0.7):
 
 - Quest 3S: `#1 SMP PREEMPT Thu Dec 24 18:48:54 PST 2026`
 - Quest 2: `#1 SMP PREEMPT Thu Dec 24 18:46:14 PST 2026`
+- Quest 2 build `52322490019800150`: `#5 SMP PREEMPT Wed Oct 28 13:01:14 PDT 2026`
 - Quest Pro: `#1 SMP PREEMPT Thu Dec 24 19:28:00 PST 2026`
 - Quest 3 baseline: `#1 SMP PREEMPT Thu Dec 24 18:50:39 PST 2026`
 
@@ -362,33 +388,42 @@ Macaron chain at earlier revisions.
   config, and all layouts/symbols/reclaim inputs match. The remaining unknowns are runtime
   (`perf_event_paranoid`, shell policy, race timing); they are likely to match Quest 3 but
   still need a hardware run.
-- **Quest 2 / Quest Pro: statically complete, but not high certainty of first-try success.**
-  No kernel-side primitive is known to be missing: the vulnerable race, direct
+- **Quest 2 build `52322490019800150`: hardware-validated.** The follow-up run confirmed
+  the race, AF_UNIX order-3 reclaim, cred leak, 4.19 SELinux layout and policy reload on
+  hardware. The main tuning lesson was that the Quest 3 timer did not transfer; the target
+  needs `timer_ns=8000` and a spin window around 6.0-6.3 us, with a higher attempt budget
+  because the shell/big-core state varies.
+- **Quest 2 build `52371960030000150` / Quest Pro: statically complete, hardware validation
+  pending.** No kernel-side primitive is known to be missing: the vulnerable race, direct
   `udp_lib_unhash`, x22 KASLR leak, cred leak, 4.19 SELinux layout, AF_UNIX order-3 reclaim,
   SLUB order/free path and shell policy are all accounted for. The main residual risks are
-  runtime: the timerfd/spin tuning was developed on Quest 3 (5.10), `perf_event_paranoid` is
-  not in the boot image, and the AF_UNIX reclaim has been validated on Quest 3 rather than
-  on a 4.19 device. I would describe the port as "ready for hardware validation, with the
-  primitives in place and the race tuning the first thing to check", not "known working".
-  A first run may need target tuning or a device-specific fix; the Phase-1/cred-leak
-  failure mode would be the most informative place to start.
+  runtime: the timerfd/spin tuning now known for the validated Quest 2 build may need
+  adjustment on these exact images; `perf_event_paranoid` is not in the boot image; and
+  the AF_UNIX reclaim has not been run on these exact builds. Treat them as ready for
+  hardware validation rather than known working.
 - The 4.19 ODM policies and compiled `unix_stream_sendmsg` path remove the biggest
-  permission/allocator uncertainties. The AF_UNIX path's 19/19 clean Quest 3 benchmark is
-  encouraging, but it does not prove the 4.19 buddy/SLUB reuse timing.
+  permission/allocator uncertainties. The AF_UNIX path is now validated on Quest 2 build
+  `52322490019800150` as well as Quest 3, confirming the 4.19 buddy/SLUB reuse timing for
+  that build; the other 4.19 builds still need their own hardware test.
 
 ## Residual unknowns
 
-- **Quest 2 / Quest Pro end-to-end:** implemented and statically verified, but no hardware
-  was available. Required runtime values not present in the boot image include
-  `perf_event_paranoid`, actual SLUB behavior under exploit timing, race timing/tuning, and
-  the live SELinux state.
+- **Quest 2 build `52371960030000150` / Quest Pro end-to-end:** implemented and statically
+  verified, but no hardware was available for these exact builds. Quest 2 build
+  `52322490019800150` is hardware-validated (see [VALIDATION.md](VALIDATION.md)). Remaining
+  runtime values not present in the boot image include `perf_event_paranoid`, actual SLUB
+  behavior under exploit timing, race timing/tuning, and the live SELinux state.
 - **Quest 3S:** same kernel/config as Quest 3; runtime `perf_event_paranoid`, shell policy,
   slab order and race timing remain to be confirmed on hardware.
-- **4.19 KASLR leak:** `x22=_ctype` at the `process_preds` WARN is a static liveness
-  conclusion; the WARN path and register dump should still be confirmed on a real Quest 2/Pro.
-- **AF_UNIX reclaim timing:** validated for the order-3 allocation, page contents and
-  cleanup by the forced Quest 3 run; the exact 4.19 buddy/SLUB reuse timing remains a
-  hardware test.
+- **4.19 KASLR leak:** `x22=_ctype` at the `process_preds` WARN is confirmed on Quest 2
+  build `52322490019800150` (the final run leaked `x22` and computed the aligned base);
+  the other 4.19 builds still need their own hardware confirmation.
+- **AF_UNIX reclaim timing:** validated on Quest 3 and on Quest 2 build `52322490019800150`
+  (including a diagnostic readback of modified fake pages); the other 4.19 builds remain
+  a hardware test.
+- **Q2 capability bounding set:** the validated Quest 2 shell has `CapBnd=0xc0`; root
+  children cannot retain `CAP_DAC_OVERRIDE`/`CAP_SYS_ADMIN`, which limits shell-owned proof
+  writing and `-M` post-ex. This does not affect the default root/SELinux-restore result.
 - The chain assumes `perf_event_paranoid` permits the initial tracepoint open and, after
   SELinux is permissive, `exclude_kernel=0` for the cred leak. The loaded policies allow
   `shell shell:perf_event { open read write }`, but the sysctl value is runtime state.

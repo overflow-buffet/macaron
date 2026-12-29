@@ -36,13 +36,26 @@
 > order-3 page-fragment reclaim (with 4.19 node-partial SLUB grooming). The AF_UNIX path
 > was validated on Quest 3 (19/19 clean benchmark runs; io_uring had two device reboots in
 > 19 runs), so **AF_UNIX is now the automatic default on every target** and io_uring remains
-> available via `--reclaim io_uring`. Quest 3S/2/Pro end-to-end hardware runs remain
-> pending. See `docs/STATIC_VERIFICATION.md` and `docs/RECLAIM_BENCHMARK.md`.
+> available via `--reclaim io_uring`. Quest 3S and the other 4.19 builds remain pending;
+> Quest 2 build `52322490019800150` was validated later (see the update below). See
+> `docs/STATIC_VERIFICATION.md` and `docs/RECLAIM_BENCHMARK.md`.
 >
 > Final validation logs and details are in `docs/VALIDATION.md` / `docs/validation/` and
 > the authoritative design/usage/offsets/caveats are in `README.md`. Delivered binary:
 > `macaron` (SHA-256 in `SHA256SUMS`). Historical sections below retain the pre-rename
 > `q3lpe` name.
+>
+> **Quest 2 hardware update (2026-12-29):** Quest 2 build `52322490019800150` was rooted
+> on a real `hollywood` unit. The 4.19 kernel needed `timer_ns=8000` and a spin window
+> around 6.0-6.3 us; the inherited Quest 3 2 us timer missed. Final default run: Phase 1
+> at attempt 2763 (spin 6125 ns), ROOT at attempt 10420 (111.04 s), SELinux restored.
+> A diagnostic benign-hlist probe confirmed real UAF callbacks at spin 6200 ns, and an
+> earlier tuned run rooted at attempt 6732. The big-core cap varied from 1.4784 to
+> 1.3824 GHz, so the target sweeps 6000-6300 ns with `max_attempts=60000`. The Q2 shell
+> has `CapBnd=0xc0`, so the root child shell cannot write the shell-owned proof and `-M`
+> post-ex was not validated. Logs: `docs/validation/q2_52322490019800150_*.log`;
+> details in `docs/VALIDATION.md`. Quest 3S, Quest 2 build `52371960030000150` and Quest
+> Pro remain pending.
 >
 > The sections below are the chronological engineering log from earlier in development.
 > The "Best current final-chain design", "Exact immediate next steps" and references to

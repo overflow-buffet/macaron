@@ -1,9 +1,10 @@
 # Validation evidence
 
-Test device: Meta Quest 3 (`eureka`), build `53145330044500520`, Android 14, kernel
-`5.10.252-ge3ce31dc3774 #1 SMP PREEMPT`, security patch `2026-10-09`.
+Primary test device: Meta Quest 3 (`eureka`), build `53145330044500520`, Android 14,
+kernel `5.10.252-ge3ce31dc3774 #1 SMP PREEMPT`, security patch `2026-10-09`. The separate
+Quest 2 hardware validation is in section 4 below.
 
-Every "final" run below began with `adb shell` as uid 2000 in `u:r:shell:s0`, SELinux
+Every Quest 3 "final" run below began with `adb shell` as uid 2000 in `u:r:shell:s0`, SELinux
 **Enforcing**, with no `adb root`, no `-k`, no `-u`, and no kprobes. The final Macaron runs
 started from a clean Enforcing boot; each non-Magisk run cleaned up and the Magisk run was
 followed by a reboot. The binary was run from `/data/local/tmp` with target JSONs pushed to
@@ -249,6 +250,75 @@ rebooting: uid 2000, Enforcing, `su`/`magiskd` absent, `macaron_root_proof` inta
 | `magisk_postex_test.log` | Magisk startup with embedded/temp assets; `pm install` failed while system_server was restarting, then manager install succeeded via `su` -> motivated the package-service retry in `postex.sh`. |
 | `kprobe_fake_path_trace.log` | Kernel kprobe trace proving the race win (`inet_release flags=0x180`) reaches the fake sock path and `udp_lib_unhash` with `pprev=cred+56 next=cap_val ref=0x100`. |
 
+## 4. Quest 2 hardware validation - build `52322490019800150`
+
+Device: Quest 2 (`hollywood`), build `52322490019800150`, kernel
+`4.19.325-cip132-st16-g01e3f6ad6993`, uid 2000 shell, SELinux Enforcing. The device was
+made available over an adb bridge; no root, kprobes or writable system partition were used.
+Target: `targets/q2_52322490019800150.json` (AF_UNIX stream reclaim default).
+Final target SHA-256: `e8821d7416eb9d096de0a99ec20d0179188cc6ed5b9e204b2b9834a043185bcf`;
+release binary SHA-256: `50a43a4e37ca9ece04a13658f0cf4ce3eea7968659ce76f6526722ef07a3748a`.
+
+### Timing discovery
+
+The target initially inherited the Quest 3 timing (`timer_ns=2000`, spin 1700-2200 ns,
+pool 512). On this 4.19 kernel that did not reach Phase 1:
+
+- `q2_52322490019800150_t2000_sweep.log`: `-n 256 -a 12000 -S 0 -W 25 -P 160`
+  (spin 0-3975 ns) ran to completion with no Phase 1 and SELinux still Enforcing.
+- `q2_52322490019800150_t8000_sweep.log`: the first hit came with `timer_ns=8000` and a
+  full spin sweep 0-7975 ns (`-n 256 -a 20000 -S 0 -W 25 -P 320`). Phase 1 landed at
+  attempt 12081 (spin 6000 ns, 143.48 s), the cred leak succeeded, but Phase 2 exhausted
+  the 20,000-attempt budget; SELinux was left permissive and the device was rebooted.
+- A separate diagnostic build (not the release `macaron`) replaced the Phase-1 hlist
+  targets with unused zero padding in `modprobe_path` while scanning the drained AF_UNIX
+  pages for zeroed `hlist_node.pprev` fields. `q2_52322490019800150_uaf_probe.log`
+  contains 2 real UAF callback hits in 20,000 attempts over spins 5500-6500 ns, both at
+  spin 6200 ns. This established that the AF_UNIX order-3 reclaim path also works on 4.19.
+- A narrow real run with `timer_ns=8000`, `pool=256`, `-S 6175 -W 25 -P 3` reached Phase 1
+  at attempt 1946 (spin 6200 ns) and ROOT at attempt 6732 (spin 6225 ns; Phase 2 4786
+  attempts), 70.82 s (`q2_52322490019800150_root_6200.log`).
+- A five-bucket run (6150-6250 ns) rooted at attempt 5372 during the higher-frequency
+  period (`q2_52322490019800150_root_5bucket.log`).
+
+### CPU-frequency shift
+
+The Q2 big cores (CPU 4-6) were capped by the system at 1.3824 GHz (scaling max/current)
+for much of the later testing, versus 1.4784 GHz earlier. Narrow runs at the lower
+frequency had long dry spells, so the final target sweeps every real-binary winning spin
+observed (6000, 6125, 6175, 6200, 6225 ns): `spin_base_ns=6000`, `spin_step_ns=25`,
+`spin_period=13` (spins 6000-6300 ns), with `pool=256`, `timer_ns=8000`, and
+`max_attempts=60000`.
+
+### Final default-mode validation
+
+Command, with no tuning overrides:
+
+```
+adb shell /data/local/tmp/macaron -t /data/local/tmp/targets/q2_52322490019800150.json
+```
+
+Observed (`q2_52322490019800150_root.log`):
+
+- target loaded (`pool=256`, `timer_ns=8000`, spins 6000-6300 ns, AF_UNIX reclaim);
+- KASLR leak `x22=0xffffff936ab5def8`, `_text=0xffffff9369a80000`;
+- Phase 1 at attempt 2763 (29.69 s), winning spin 6125 ns;
+- perf cred leak `req=168 alloc=192`, `prepare_creds` call site `_text+0x6b1f0`;
+- ROOT at attempt 10420 (Phase 2 7657 attempts, 111.04 s), `uid=0 euid=0 gid=0 egid=0`;
+- SELinux policy reloaded (1235018 bytes, normal SID-preserving path) and
+  `enforcing=1`; host check after the run: uid 2000, Enforcing.
+
+### Capability-bound-shell limitation
+
+On this Q2 build the shell capability bounding set is `0xc0` (`CAP_SETGID|CAP_SETUID`),
+whereas the Quest 3 shell has the full bounding set. A root child shell loses capabilities
+on `exec`, so it lacks `CAP_DAC_OVERRIDE` and cannot overwrite the shell-owned
+`/data/local/tmp/macaron_root_proof`; the log records `sh: can't create ... Permission
+denied`. Root is still confirmed by the exploit's `uid=0` print and the policy reload.
+`-M` post-ex was not validated on this build and should be treated as pending/limited:
+the capability-limited root shell cannot rely on writing shell-owned post-ex logs/files.
+No Magisk process was started by the tests recorded here.
+
 ## Historical failed attempt (do not repeat)
 
 An earlier cleanup approach zeroed `selinux_state.initialized` (to 0), made SELinux
@@ -270,4 +340,7 @@ adb push targets/*.json /data/local/tmp/targets/
 adb shell /data/local/tmp/macaron -t /data/local/tmp/targets
 # optional Magisk post-ex:
 adb shell /data/local/tmp/macaron -t /data/local/tmp/targets -M
+
+# Quest 2 build 52322490019800150 (tuned target, default mode):
+adb shell /data/local/tmp/macaron -t /data/local/tmp/targets/q2_52322490019800150.json
 ```
