@@ -1,6 +1,6 @@
 #!/bin/bash
 # Build Macaron (static aarch64 Android binary) with embedded post-ex assets
-# (Singularity Magisk APK + scripts) and runtime target JSONs.
+# (Singularity Magisk APK + scripts) and embedded runtime target JSONs.
 # Run from WSL:  bash /mnt/c/QuestLPE/cve-2026-98276_exploit/build.sh [output-name]
 set -euo pipefail
 
@@ -29,8 +29,20 @@ cp -f postex/postex.sh build/postex.sh
 		postex.sh postex.o
 )
 
-# 2. Build the static aarch64 exploit.  Target JSONs are NOT embedded: pass
-#    -t <target.json|targets-dir> on the device.
+# 1b. Regenerate targets_gen.h from targets/*.json (embedded target bundle).
+#     If the script or targets/ dir is missing, remove any stale header so the
+#     binary is built WITHOUT embedded targets (then -t is required at runtime).
+EMBED="$ROOT/tools/embed_targets_macaron.py"
+if [ -f "$EMBED" ] && [ -d "$ROOT/targets" ]; then
+	python3 "$EMBED" "$ROOT/targets" "$ROOT/targets_gen.h"
+else
+	echo "[!] skipping embedded targets (need tools/embed_targets_macaron.py + targets/)"
+	rm -f "$ROOT/targets_gen.h"
+fi
+
+# 2. Build the static aarch64 exploit.  Target JSONs are embedded when
+#    targets_gen.h is present; otherwise pass -t <target.json|targets-dir>
+#    on the device.
 "$CC" --target=aarch64-linux-android30 --sysroot="$SYSROOT" \
 	-static -O2 -pthread -Wall -Wextra \
 	-o "$OUT" macaron.c \
