@@ -52,8 +52,9 @@
 > A diagnostic benign-hlist probe confirmed real UAF callbacks at spin 6200 ns, and an
 > earlier tuned run rooted at attempt 6732. The big-core cap varied from 1.4784 to
 > 1.3824 GHz, so the target sweeps 6000-6300 ns with `max_attempts=60000`. The Q2 shell
-> has `CapBnd=0xc0`, so the root child shell cannot write the shell-owned proof and `-M`
-> post-ex was not validated. Logs: `docs/validation/q2_52322490019800150_*.log`;
+> has `CapBnd=0xc0`, so the root child shell cannot write the shell-owned proof; `-M`
+> post-ex was verified to fail (post-ex log write and tmpfs mount blocked; no magiskd/su).
+> Logs: `docs/validation/q2_52322490019800150_*.log`;
 > details in `docs/VALIDATION.md`. Quest 3S, Quest 2 build `52371960030000150` and Quest
 > Pro remain pending.
 >

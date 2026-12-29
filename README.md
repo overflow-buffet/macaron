@@ -142,6 +142,12 @@ Modelled on [Henry1887/fuguquest](https://github.com/Henry1887/fuguquest) (`--po
 4. `macaron` verifies `sl_magisk_sepolicy=ok`, sets `enforcing=1`, and runs
    `su -c 'id; getenforce'` to verify root under Enforcing.
 
+This `-M` flow is validated on Quest 3. On Quest 2 build `52322490019800150` it was
+verified to fail: the Q2 shell's `CapBnd=0xc0` strips `CAP_DAC_OVERRIDE` and
+`CAP_SYS_ADMIN` from the root child shell, so `postex.sh` cannot write its shell-owned log
+and `singularity_magisk.sh` cannot mount `/debug_ramdisk` as tmpfs. Use default mode on
+that Q2 build; see `docs/VALIDATION.md`.
+
 Magisk lives on tmpfs and is **not persistent across reboot** (no boot image patch, by
 design — same as fuguquest's Singularity flow). The manager APK remains installed after a
 reboot; the Magisk daemon and `su` are gone until `-M` is run again.
@@ -353,10 +359,13 @@ the stock policy and restored Enforcing. An earlier tuned run (`-S 6175 -W 25 -P
 at attempt 6732 in 70.82 s; another five-bucket run rooted at attempt 5372. Logs:
 `q2_52322490019800150_root.log`, `q2_52322490019800150_root_6200.log`,
 `q2_52322490019800150_root_5bucket.log`, `q2_52322490019800150_uaf_probe.log`,
-`q2_52322490019800150_t8000_sweep.log`, `q2_52322490019800150_t2000_sweep.log`. The shell
-child on this Q2 has capability bounding set `0xc0` (only SETUID/SETGID), so the
-shell-owned proof file write fails and `-M` post-ex was not validated; root itself is
-proven by `uid=0` and the policy reload. See `docs/VALIDATION.md`.
+`q2_52322490019800150_t8000_sweep.log`, `q2_52322490019800150_t2000_sweep.log`,
+`q2_52322490019800150_magisk_fail.log`. The shell child on this Q2 has capability bounding
+set `0xc0` (only SETUID/SETGID), so the shell-owned proof file write fails. `-M` post-ex
+was verified to fail as well: `postex.sh` cannot write its shell-owned log, and the child
+shell lacks `CAP_SYS_ADMIN` for the `/debug_ramdisk` tmpfs mount. No Magisk daemon or `su`
+is started. Root itself succeeds and is proven by `uid=0` and the policy reload. See
+`docs/VALIDATION.md`.
 
 The delivered `macaron` binary was built from this tree with `build.sh`; its SHA-256 is
 `50a43a4e37ca9ece04a13658f0cf4ce3eea7968659ce76f6526722ef07a3748a` (see `SHA256SUMS`).
@@ -410,8 +419,8 @@ it drove the default switch: `auto` now selects AF_UNIX on every target, while
 - All targets now default to the AF_UNIX stream order-3 reclaim. Quest 2 build
   `52322490019800150` is hardware-validated with the tuned timer/spin target; Quest 2
   build `52371960030000150` and Quest Pro remain statically verified. On the validated
-  Q2 the root child shell's capability bounding set is `0xc0`, limiting the proof-file
-  write and `-M` post-ex; see `docs/VALIDATION.md`. The
+  Q2 the root child shell's capability bounding set is `0xc0`, which prevents the
+  proof-file write and `-M` post-ex (both verified); see `docs/VALIDATION.md`. The
   Quest 3 benchmark (19 runs per mode) had two device reboots on the opt-in io_uring path
   and none on AF_UNIX; io_uring remains available via `--reclaim io_uring`. The 4.19
   `selinux_state` layout is supported by the loader; see

@@ -47,8 +47,11 @@ reached Phase 1 at attempt 2763 and ROOT at attempt 10420 in 111.04 s, then relo
 policy and restored SELinux Enforcing. This validates the vulnerable race, AF_UNIX
 order-3 reclaim, cred leak, 4.19 SELinux layout and cleanup on hardware for this build.
 On this Q2 the shell capability bounding set is `0xc0`; the root child shell therefore
-cannot write the shell-owned proof file and `-M` post-ex was not validated. The other 4.19
-targets remain pending. Details and logs are in [VALIDATION.md](VALIDATION.md).
+cannot write the shell-owned proof file. `-M` post-ex was verified to fail on this build:
+the child shell cannot write the post-ex log and lacks `CAP_SYS_ADMIN` for the
+`/debug_ramdisk` tmpfs mount; no Magisk daemon or `su` starts. Default mode remains the
+validated path. The other 4.19 targets remain pending. Details and logs are in
+[VALIDATION.md](VALIDATION.md).
 
 ## Exact kernel sources and inputs
 
@@ -422,8 +425,9 @@ Macaron chain at earlier revisions.
   (including a diagnostic readback of modified fake pages); the other 4.19 builds remain
   a hardware test.
 - **Q2 capability bounding set:** the validated Quest 2 shell has `CapBnd=0xc0`; root
-  children cannot retain `CAP_DAC_OVERRIDE`/`CAP_SYS_ADMIN`, which limits shell-owned proof
-  writing and `-M` post-ex. This does not affect the default root/SELinux-restore result.
+  children cannot retain `CAP_DAC_OVERRIDE`/`CAP_SYS_ADMIN`. The shell-owned proof write
+  fails, and `-M` post-ex was verified to fail (log write and `/debug_ramdisk` tmpfs
+  mount). This does not affect the default root/SELinux-restore result.
 - The chain assumes `perf_event_paranoid` permits the initial tracepoint open and, after
   SELinux is permissive, `exclude_kernel=0` for the cred leak. The loaded policies allow
   `shell shell:perf_event { open read write }`, but the sysctl value is runtime state.

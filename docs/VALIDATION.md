@@ -308,16 +308,34 @@ Observed (`q2_52322490019800150_root.log`):
 - SELinux policy reloaded (1235018 bytes, normal SID-preserving path) and
   `enforcing=1`; host check after the run: uid 2000, Enforcing.
 
-### Capability-bound-shell limitation
+### Capability-bound-shell limitation and `-M` verification
 
 On this Q2 build the shell capability bounding set is `0xc0` (`CAP_SETGID|CAP_SETUID`),
 whereas the Quest 3 shell has the full bounding set. A root child shell loses capabilities
 on `exec`, so it lacks `CAP_DAC_OVERRIDE` and cannot overwrite the shell-owned
 `/data/local/tmp/macaron_root_proof`; the log records `sh: can't create ... Permission
 denied`. Root is still confirmed by the exploit's `uid=0` print and the policy reload.
-`-M` post-ex was not validated on this build and should be treated as pending/limited:
-the capability-limited root shell cannot rely on writing shell-owned post-ex logs/files.
-No Magisk process was started by the tests recorded here.
+
+`-M` post-ex was tested and does not work on this build. Command:
+
+```
+adb shell /data/local/tmp/macaron -t /data/local/tmp/targets/q2_52322490019800150.json -M
+```
+
+Observed (`q2_52322490019800150_magisk_fail.log`):
+
+- Phase 1 at attempt 6928, ROOT at attempt 8959 (Phase 2 2031 attempts, 93.41 s);
+- post-ex assets staged (`Magisk APK 6050198`, `singularity 14390`, `postex 2293` bytes);
+- `/data/local/tmp/postex.sh[55]: can't create /data/local/tmp/postex.log: Permission denied`;
+- `[!] Magisk policy load not confirmed` and `[!] Magisk daemon start not confirmed`;
+- SELinux restored Enforcing; no `magiskd`, no `su`, no files in `/debug_ramdisk`.
+
+The same `CapBnd=0xc0` limit causes this: the child shell cannot write the shell-owned log,
+and it also lacks `CAP_SYS_ADMIN` required by `singularity_magisk.sh`'s
+`mount -t tmpfs ... /debug_ramdisk`. `-M` should be treated as unsupported on this Q2
+build with the current binary/chain. Default mode is the validated path. Supporting
+Magisk on this build would require a chain change that raises the cred's `cap_bset` (or
+otherwise performs the mount/setup before the capability-losing `exec`).
 
 ## Historical failed attempt (do not repeat)
 
@@ -341,6 +359,6 @@ adb shell /data/local/tmp/macaron -t /data/local/tmp/targets
 # optional Magisk post-ex:
 adb shell /data/local/tmp/macaron -t /data/local/tmp/targets -M
 
-# Quest 2 build 52322490019800150 (tuned target, default mode):
+# Quest 2 build 52322490019800150 (tuned target, default mode; -M unsupported on this CapBnd=0xc0 build):
 adb shell /data/local/tmp/macaron -t /data/local/tmp/targets/q2_52322490019800150.json
 ```
