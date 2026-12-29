@@ -437,6 +437,53 @@ adb shell /data/local/tmp/macaron -t /data/local/tmp/targets/q3_5243367004880052
 This build uses the no-Phase-3 Q3 path; both the default and `-M` runs completed with exit
 code 0.
 
+## 6. Timing cache, staged fallback, verbose diagnostics, and file logging
+
+All runs below started from `adb shell` uid 2000 / `u:r:shell:s0` / SELinux Enforcing on the
+primary Quest 3 (`53145330044500520`, `5.10.252-ge3ce31dc3774`) and used embedded target
+auto-selection (273 entries; matched build `53145330044500520`). Each used `-v --auto-log`;
+the tool printed a `/data/local/tmp/macaron_<build>_<timestamp>_<pid>.log` path and tee'd
+stdout, stderr, and root-shell output into it. The logs committed under `docs/validation/`
+are the pulled device-side files.
+
+The final release binary (`macaron`, SHA-256
+`a633ef6c54876788b26e9e2abbf81d44271c48f24c52730a3734fe75f76a677b`) passed:
+
+- `q3_tuner_release.log` — `macaron --tune -a 20000 -v --auto-log`: baseline stage 1,
+  Phase 1 at attempt 1419 (timer 2000 ns, spin 1750 ns, 5.62 s), five-point Phase 2 focus
+  (1700..1800 ns), root at attempt 1426 (7 Phase 2 attempts, 5.65 s), cache written as
+  `stage=baseline`, SELinux restored with exact policy caps. Device afterwards: uid 2000,
+  Enforcing.
+
+The feature-validation runs used a test build from the same source:
+
+- `q3_tuner_forced_fallback.log` — `--tune -a 2000 -S 50000 -P 1 -v --auto-log` (the manual
+  spin values are deliberately bad, to force stage changes): stage 1 baseline (attempts
+  1-300) and stage 2 wide-spin (301-800) missed; stage 3 long-timer (`timer_ns=8000`, spin
+  4000..8200) hit Phase 1 at attempt 967 (spin 5525 ns, 5.88 s); Phase 2 focus was
+  5475..5575 ns and root followed at attempt 974 (7 attempts). The cache was written with
+  `stage=long-timer`, timer 8000 ns, spin 4000..8200, period 169; SELinux restored.
+- `q3_tuner_cached_longtimer.log` — normal run `-a 20000 -v --auto-log` with that cache:
+  `tuning cache loaded` (timer 8000, spin 4000..8200, period 169), Phase 1 at attempt 220
+  (spin 6950 ns), focus 6900..7000 ns, root at attempt 229; cache hash unchanged.
+- `q3_tuner_magisk.log` — `--tune -M -a 20000 -v --auto-log`: baseline stage missed the first
+  3000 attempts; stage 2 wide-spin (`timer_ns=2000`, spin 200..2500, period 93) hit Phase 1
+  at attempt 3365 (spin 850 ns, 13.46 s); focus 800..900 ns, root at attempt 3423 (58
+  attempts). The cache was written as `stage=wide-spin`. Magisk policy load was confirmed,
+  `magiskd` started, the manager was installed, and `su -c 'id; getenforce'` returned uid 0
+  in `u:r:magisk:s0` under Enforcing. The device was rebooted afterwards and returned to uid
+  2000 / Enforcing with no `magiskd`.
+
+An explicit `--log /data/local/tmp/macaron_stage_test.log` run also produced the requested
+path (verified on device); the auto-log files above verify the file tee including root-shell
+and Magisk post-ex output. A too-short 1200-attempt forced-fallback test reached Phase 1 in
+stage 3 but exhausted its total budget before root; that run was followed by a reboot. It
+motivated the five-point Phase 2 timing focus now used after every Phase 1 hit.
+
+Quest 3S, Quest 2, and Quest Pro hardware were not available for this feature-validation
+pass. The long-timer stages use the `timer_ns=8000` and ~6.0-6.3 us spin window previously
+validated on Quest 2 build `52322490019800150`.
+
 ## Historical failed attempt (do not repeat)
 
 An earlier cleanup approach zeroed `selinux_state.initialized` (to 0), made SELinux
@@ -453,6 +500,16 @@ validation logs.
 ```
 adb push macaron /data/local/tmp/macaron
 adb shell chmod 755 /data/local/tmp/macaron
+
+# Embedded target auto-selection (no -t needed):
+adb shell /data/local/tmp/macaron
+adb shell /data/local/tmp/macaron -M
+
+# Tuning sweep + verbose output to a device file:
+adb shell /data/local/tmp/macaron --tune -a 20000 -v --auto-log
+# full-budget: adb shell /data/local/tmp/macaron --tune -v --auto-log
+
+# Optional explicit target override:
 adb shell mkdir -p /data/local/tmp/targets
 adb push targets/*.json /data/local/tmp/targets/
 adb shell /data/local/tmp/macaron -t /data/local/tmp/targets

@@ -23,7 +23,9 @@ A bonus Quest 1 check found its **4.4.205 kernel is not applicable**: UDP bind n
 | Vulnerability | Missing socket lock in `sock_gettstamp()` (`SIOCGSTAMPNS`) racing `bind()` clears `SOCK_RCU_FREE` → UDP socket UAF |
 | Result | uid 0 / gid 0; arbitrary kernel writes → SELinux permissive → cred leak → capability forgery → root |
 | Post-ex | SELinux restored (`initialized=1`, exact policycaps, `enforcing=1`); optional Singularity Magisk (`-M`) |
-| Target data | runtime target JSON (`-t`), **not embedded** — adding a firmware needs no rebuild |
+| Target data | embedded target bundle auto-selected by `ro.build.version.incremental`; optional `-t` JSON/directory override |
+| Timing | target defaults plus automatic 4-stage fallback; per-device cache at `/data/local/tmp/macaron_tune.json`; `--tune` starts a fresh sweep |
+| Diagnostics | `-v` detailed stage/attempt prints; `--auto-log` / `--log FILE` tees all output to a file |
 | Also validated | Quest 3 build `52433670048800520` / `5.10.246-gd018cc32fc4f` and Quest 2 build `52322490019800150` / `4.19.325-cip132-st16-g01e3f6ad6993`; default root and `-M` |
 | Other models | Quest 3S (5.10) and Quest 2 / Quest Pro (4.19) target JSONs included; all use the AF_UNIX stream reclaim by default; Quest 2 build `52322490019800150` is hardware-validated, while Quest 3S, Quest 2 build `52371960030000150` and Quest Pro remain statically implemented — see [static verification](docs/STATIC_VERIFICATION.md) |
 | Quest 1 (bonus) | **Not supported** — 4.4.205; UDP bind never sets `SOCK_RCU_FREE`; no BTF, `process_preds`, or `selinux_state` — see [Quest 1 static check](docs/QUEST1_STATIC_CHECK.md) |
@@ -33,31 +35,33 @@ A bonus Quest 1 check found its **4.4.205 kernel is not applicable**: UDP bind n
 ```bash
 adb push macaron /data/local/tmp/macaron
 adb shell chmod 755 /data/local/tmp/macaron
-adb shell mkdir -p /data/local/tmp/targets
+
+# 1. Embedded target auto-selection + clean SELinux cleanup (no reboot)
+adb shell /data/local/tmp/macaron
+
+# 2. Same with Singularity Magisk post-ex
+adb shell /data/local/tmp/macaron -M
+
+# 3. Fresh timing sweep for a new/odd unit, with detailed output logged to a file
+adb shell /data/local/tmp/macaron --tune -a 20000 -v --auto-log
+
+# 4. Optional explicit target override (file or directory)
 adb push targets/*.json /data/local/tmp/targets/
-
-# 1. Root + clean up SELinux (policy reload + setenforce 1, no reboot)
 adb shell /data/local/tmp/macaron -t /data/local/tmp/targets/q3_53145330044500520.json
-
-# 2. Root + Magisk post-ex (Singularity Magisk on tmpfs, no boot patch) + SELinux restored
-adb shell /data/local/tmp/macaron -t /data/local/tmp/targets/q3_53145330044500520.json -M
-
-# 3. Same as 2 but pass the targets directory; it auto-selects by ro.build.version.incremental
-adb shell /data/local/tmp/macaron -t /data/local/tmp/targets -M
 ```
 
-`-t` is **required**: the target JSON is read from disk at runtime, so a new firmware
-target is just another JSON in `targets/` (created by the gather script) — no rebuild.
-`targets/` contains the primary Quest 3, Quest 3S, two Quest 2 builds
-(`52371960030000150` and `52322490019800150`), and Quest Pro JSONs, plus the larger
-Quest 3 / 3S / XSE target pack pulled from the remote repository; on a device the
-directory auto-selects the matching build. An explicit target file whose
-`device.build_incremental` does not match the connected device is refused before the
-exploit runs.
+`-t` is optional. Release builds embed every JSON under `targets/` at build time and
+auto-select the entry matching `ro.build.version.incremental`; `-t` overrides the embedded
+bundle with a file or directory. An explicit target file whose `device.build_incremental`
+does not match the connected device is refused before the exploit runs. `targets/` contains
+the Quest 3 / 3S / XSE pack plus Quest 2 / Quest Pro targets; adding another firmware target
+needs only a JSON and a rebuild, or `-t` at runtime.
 
 After a successful run:
 
 ```
+[+] phase1 ok at attempt N (stage 1/4 'baseline', timer_ns=..., spin_ns=..., T s)
+[+] phase2 timing focus: timer_ns=... spin=... step=... period=5 (winning spin_ns=...)
 [+] ROOT at attempt N (phase2 M, T s)
 [+] uid=0 euid=0 gid=0 egid=0
 [+] root shell:
@@ -80,19 +84,68 @@ sets. This is what makes the root shell keep `CAP_DAC_OVERRIDE`/`CAP_SYS_ADMIN` 
 
 | Option | Meaning |
 |---|---|
-| `-t FILE` / `--target FILE` | target JSON file, or a directory of target JSONs (auto-selects by device build). **Required.** |
+| `-t FILE` / `--target FILE` | optional target JSON file or directory of target JSONs; overrides the embedded bundle and auto-selects by device build |
 | `-M` / `--magisk` | after root: start Singularity Magisk (tmpfs, no boot patch), install manager if needed, grant MagiskSU to uid 2000/0, then restore SELinux enforcing |
 | `-R` / `--reboot` | reboot via SysRq right after root (skips Magisk/cleanup; the reboot resets SELinux) |
 | `-c CMD` | run CMD as root before Magisk/cleanup (debug) |
-| `-v` | verbose attempt progress |
-| `-a N` | maximum attempts (default from target JSON: 200000) |
-| `-n N`, `-s N`, `-d US`, `-S NS`, `-W NS`, `-P N`, `-r N` | race/grooming tuning (defaults from target JSON) |
+| `-v` / `--verbose` | detailed diagnostics: effective tuning/profile source, cache and stage decisions, periodic per-attempt timer/spin/bouncer/bind/elapsed data |
+| `--tune` | ignore any cached profile, run the staged timing sweep from the target/CLI baseline, and save the winning profile to `/data/local/tmp/macaron_tune.json` after root |
+| `--no-cache` | do not load or save the tuning cache |
+| `-l FILE` / `--log FILE` | tee all stdout/stderr and root-shell output to FILE |
+| `--auto-log` | tee all output to `/data/local/tmp/macaron_<build>_<timestamp>_<pid>.log`; the exact path is printed |
+| `-a N` | maximum total attempts (default from target JSON); staged-sweep budgets are percentages of this total |
+| `-n N`, `-s N`, `-d US`, `-S NS`, `-W NS`, `-P N`, `-r N` | race/grooming tuning (defaults from target JSON); explicit values disable the automatic timing ladder unless `--tune` is also given |
 | `-k HEX` | **dev only** — fixed KASLR `_text` base |
 | `-u UID` | **dev only** — drop from a root-launched process to UID |
 | `--reclaim MODE` | `auto` (default), `af_unix`, or `io_uring`; auto prefers the AF_UNIX stream order-3 reclaim and falls back to io_uring only if AF_UNIX is unavailable. `io_uring` forces the older 5.10 path for comparison. |
 
 Default (no `-M`, no `-R`): root, restore SELinux enforcing in memory, exit 0. No reboot
 is needed. `-R` remains available for a full reset / to wipe Magisk's tmpfs.
+
+## Timing cache, staged fallback, and logs
+
+The race is timing-sensitive across units and launch contexts. The tool uses a four-stage
+timing ladder and a per-device cache; target offsets and structure layouts still always come
+from the selected target JSON.
+
+| Stage | Timing profile | Share of `-a` |
+|---|---|---|
+| 1 | baseline: cached profile, otherwise target JSON/CLI values | 15% |
+| 2 | wide-spin: spin window widened around the stage-1 window, same timer | 25% |
+| 3 | long-timer: `timer_ns=8000`, spin `4000..8200` (25 ns step) | 40% |
+| 4 | long-timer-wide: `timer_ns=8000`, spin `2000..8200` (25 ns step) | 20% |
+
+The stages run automatically when no manual timing option (`-n/-s/-d/-S/-W/-P/-r`) is given.
+`--tune` forces the ladder even with manual options and ignores any cached profile. Stage
+changes are printed with attempt ranges and the active timer/spin window. The sweep stops at
+the first Phase 1 hit; the winning stage band is what gets cached, so this is a working-profile
+search rather than an exhaustive benchmark. It only changes timer/spin timing; pool, scans,
+spray, reclaim mode, and target offsets remain as loaded. After Phase 1, Phase 2 focuses on
+a five-point spin window centered on the winning spin, which makes a wide-stage hit much
+faster; the cache still stores the full winning stage band. Use the target's normal attempt
+budget for a real sweep (Q3 200000, Q2 60000), or `-a` for a bounded diagnostic run.
+
+The cache is `/data/local/tmp/macaron_tune.json` (schema 1), a flat JSON file validated
+against `target`, `build_incremental`, `kernel_release`, `reclaim`, launch `uid`, and the
+launch `cpus_allowed` mask. Normal runs load a valid cache automatically; stale, corrupt, or
+mismatched caches are ignored with a printed reason. The file is written atomically, only
+after a confirmed root, and only for `--tune` runs or an automatic fallback that succeeded
+past the baseline stage. A failed sweep leaves the previous cache untouched. `--no-cache`
+skips both reading and writing it. The race threads require CPUs 2-5 in the launch affinity
+mask; the tool prints the mask and refuses to run if they are missing.
+
+`-v` prints the effective tuning profile and source, cache decisions, stage transitions, and
+detailed periodic attempt lines (timer, chosen spin, bouncer count, bind result, setup
+result, elapsed time, enforcement). Use `--auto-log` to tee all stdout/stderr and root-shell
+post-ex output into `/data/local/tmp/macaron_<build>_<timestamp>_<pid>.log`; the exact path
+is printed at startup. `-l FILE` / `--log FILE` uses an explicit path. A typical field
+diagnostic run is:
+
+```bash
+adb shell /data/local/tmp/macaron --tune -a 20000 -v --auto-log
+# full-budget: adb shell /data/local/tmp/macaron --tune -v --auto-log
+adb pull /data/local/tmp/<path printed by the tool> ./macaron-run.log
+```
 
 ## Cleanup: what the exploit changes and how it is restored
 
@@ -408,8 +461,14 @@ was restored to Enforcing, and `/debug_ramdisk/su -c 'id; getenforce'` returned 
 `q2_52322490019800150_t8000_sweep.log`, and `q2_52322490019800150_t2000_sweep.log`. See
 `docs/VALIDATION.md`.
 
+Timing-cache, staged-fallback, verbose, and file-logging validation is recorded in
+[`docs/VALIDATION.md`](docs/VALIDATION.md) section 6 and logs `q3_tuner_release.log`,
+`q3_tuner_forced_fallback.log`, `q3_tuner_cached_longtimer.log`, and `q3_tuner_magisk.log`.
+The final release binary passed a fresh `--tune -a 20000 -v --auto-log` run (baseline
+Phase 1 at attempt 1419, Phase 2 focus root at attempt 1426, SELinux restored).
+
 The delivered `macaron` binary was built from this tree with `build.sh`; its SHA-256 is
-`d548f2574db321cdeab9f50ee2ff2c62bc37769f428e6a289e9add15428d4417` (see `SHA256SUMS`).
+`a633ef6c54876788b26e9e2abbf81d44271c48f24c52730a3734fe75f76a677b` (see `SHA256SUMS`).
 The Quest 2/Pro targets were not run on the Quest 3; an explicit wrong-build target is
 refused before the exploit executes. The Quest 3S target was not run on Quest 3 either.
 
@@ -431,7 +490,8 @@ it drove the default switch: `auto` now selects AF_UNIX on every target, while
   (`51583910030000340`) are statically implemented with the AF_UNIX stream order-3 reclaim
   and have the same `cap_bset_raise` feature enabled in their target JSONs, but have not been
   run on hardware.
-- Target JSON for your firmware, generated by `tools/gather_target.py`.
+- Embedded target data for your firmware. If your build is not covered, generate a target
+  JSON with `tools/gather_target.py` and rebuild (or pass it at runtime with `-t`).
 - Normal ADB access as `shell` (uid 2000). No root, kprobes or writable system partition.
 - All targets need `CONFIG_PREEMPT=y`, `CONFIG_UNIX`/SOCK_STREAM, order-3 UDP slabs, and
   `perf_event_paranoid=-1` for the default AF_UNIX path. 5.10 targets also need strict CFI,
@@ -444,6 +504,11 @@ it drove the default switch: `auto` now selects AF_UNIX on every target, while
 - The SELinux toggle makes the device **permissive** while the exploit runs. The default
   post-ex restores enforcing in memory; if the exploit fails before root, reboot to restore
   it. Root is required to write `/sys/fs/selinux/load` and `/sys/fs/selinux/enforce`.
+- The timing cache is a hint, not part of the exploit geometry. Firmware updates, a different
+  launch UID/CPU affinity mask, or a different thermal/frequency state can shift the winning
+  timing; run `--tune` again after such changes. A sweep that reaches Phase 1 but exhausts
+  `-a` before completing Phase 2/3 leaves SELinux permissive and needs a reboot. Use a large
+  enough `-a` for tuning (the target defaults are 200000 for Quest 3/3S and 60000 for Quest 2).
 - `-M` starts Magisk on tmpfs; **a reboot clears Magisk** (the manager app stays installed).
   The Magisk post-ex intentionally does not patch the boot image (fuguquest Singularity
   behaviour). `-R` and `-M` are mutually pointless together: `-R` reboots immediately and
@@ -477,9 +542,11 @@ it drove the default switch: `auto` now selects AF_UNIX on every target, while
 
 | Path | Description |
 |---|---|
-| `macaron.c` / `macaron` | final exploit source / static aarch64 binary (post-ex assets embedded; targets not embedded) |
-| `build.sh` | WSL build script (NDK r27.3; `llvm-objcopy` embeds the Magisk assets) |
-| `targets/` | target JSONs: Quest 3 and Quest 2 build `52322490019800150` (hardware-validated), Quest 3S and other Quest 2 / Quest Pro (static PASS, AF_UNIX reclaim) |
+| `macaron.c` / `macaron` | final exploit source / static aarch64 binary (post-ex assets and target JSON bundle embedded) |
+| `build.sh` | WSL build script (NDK r27.3; regenerates `targets_gen.h` and embeds Magisk assets + target JSONs) |
+| `build.ps1` | Windows/PowerShell equivalent build script (`-Ndk <ndk-root>`; same embedding) |
+| `targets/` | embedded target JSONs (Quest 3 / 3S / XSE pack plus Quest 2 / Quest Pro) |
+| `tools/embed_targets_macaron.py` | packs `targets/*.json` into `targets_gen.h` for the embedded auto-select bundle |
 | `tools/gather_target.py` | boot image → target JSON gather tool |
 | `postex/postex.sh` | Magisk post-ex driver (adapted from fuguquest) |
 | `postex/assets/` | vendored Singularity Magisk APK + `singularity_magisk.sh`, MIT license, provenance README |
@@ -499,8 +566,11 @@ bash /mnt/c/QuestLPE/cve-2026-98276_exploit/build.sh
 requires the NDK at `/home/henry/q3cfw/toolchains/android-sdk/ndk/27.3.13750724` (override
 with `NDK=`). It compiles `macaron.c` with `--target=aarch64-linux-android30 -static -O2
 -pthread`, converts the post-ex assets with `llvm-objcopy -I binary -O
-elf64-littleaarch64`, and links `macaron`. **Target JSONs are not compiled in** — pass `-t` at
-runtime.
+elf64-littleaarch64`, regenerates `targets_gen.h` from `targets/*.json`, and links `macaron`.
+The target bundle is compiled in and auto-selected by `ro.build.version.incremental`; `-t`
+overrides it at runtime. If `tools/embed_targets_macaron.py` or `targets/` is missing, the
+build removes a stale `targets_gen.h` and produces a binary that requires `-t`. On Windows,
+`build.ps1 -Ndk <ndk-root>` performs the same build.
 
 ## Key offsets (target `q3_53145330044500520`; all live in the target JSON)
 

@@ -1,0 +1,150 @@
+[+] logging to /data/local/tmp/macaron_53145330044500520_20261229-235352_5401.log
+[*] launch: uid=2000 cpus_allowed=0x3f verbose=1 tune=1 no_cache=0
+[*] embedded targets: 273 entries, device build '53145330044500520'
+[*] embedded target matched: build 53145330044500520
+[*] tuning: profile=target timer_ns=2000 spin=1700..2200 step=25 period=21 max_attempts=20000 close_delay_us=100 stages=4 auto cache=save-on-success path=/data/local/tmp/macaron_tune.json
+[*] tune mode: fresh sweep; cache will be written on success
+[*] macaron uid=2000 cpu_freq=19200000 target=q3_53145330044500520 build=53145330044500520 pool=512 scans=64 spray=8 delay=100000ns
+[*] kernel=5.10.252-ge3ce31dc3774 text_static=0xffffffc008000000 (target: <embedded>) cfi=1 io_uring=1 af_unix_stream=1 cap_bset_raise=0 reclaim=af_unix_stream kaslr_reg=x28
+[+] KASLR: x28=0xffffffdd0ace1d38  _text=0xffffffdd08e00000
+[*] _text=0xffffffdd08e00000 selinux_state=0xffffffdd0b7531d8 modprobe_path=0xffffffdd0b518790 sk_data_ready_target=0xffffffdd0a23fb88
+[*] timing stage 1/4 'baseline': attempts 1-3000 (3000), timer_ns=2000 spin=1700..2200 step=25 period=21, pool=512 scans=64 delay_us=100 spray=8
+[*] attempt 1 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=1700 bounces=165 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=0.00s perm=1
+[*] attempt 2 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=2175 bounces=77 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=0.01s perm=1
+[*] attempt 3 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=2025 bounces=62 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=0.01s perm=1
+[*] attempt 4 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=1975 bounces=67 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=0.02s perm=1
+[*] attempt 5 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=1825 bounces=73 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=0.02s perm=1
+[*] attempt 6 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=2200 bounces=71 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=0.03s perm=1
+[*] attempt 7 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=2150 bounces=69 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=0.03s perm=1
+[*] attempt 8 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=2000 bounces=51 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=0.03s perm=1
+[*] attempt 9 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=1950 bounces=50 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=0.04s perm=1
+[*] attempt 10 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=1800 bounces=63 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=0.04s perm=1
+[*] attempt 11 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=2175 bounces=35 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=0.05s perm=1
+[*] attempt 12 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=2125 bounces=1 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=0.05s perm=1
+[*] attempt 13 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=1975 bounces=37 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=0.06s perm=1
+[*] attempt 14 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=1825 bounces=63 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=0.06s perm=1
+[*] attempt 15 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=1775 bounces=63 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=0.07s perm=1
+[*] attempt 16 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=2150 bounces=59 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=0.07s perm=1
+[*] attempt 17 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=2100 bounces=1235 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=0.08s perm=1
+[*] attempt 18 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=1950 bounces=45 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=0.08s perm=1
+[*] attempt 19 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=1800 bounces=70 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=0.08s perm=1
+[*] attempt 20 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=1750 bounces=90 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=0.09s perm=1
+[*] attempt 21 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=2125 bounces=84 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=0.09s perm=1
+[*] attempt 22 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=2075 bounces=46 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=0.10s perm=1
+[*] attempt 23 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=1925 bounces=33 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=0.10s perm=1
+[*] attempt 24 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=1775 bounces=138 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=0.10s perm=1
+[*] attempt 25 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=1725 bounces=67 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=0.11s perm=1
+[*] attempt 26 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=2100 bounces=65 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=0.11s perm=1
+[*] attempt 27 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=1950 bounces=75 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=0.12s perm=1
+[*] attempt 28 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=1900 bounces=73 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=0.12s perm=1
+[*] attempt 29 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=1750 bounces=73 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=0.12s perm=1
+[*] attempt 30 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=1700 bounces=80 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=0.13s perm=1
+[*] attempt 31 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=2075 bounces=80 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=0.13s perm=1
+[*] attempt 32 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=1925 bounces=43 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=0.14s perm=1
+[*] attempt 33 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=1875 bounces=61 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=0.14s perm=1
+[*] attempt 34 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=1725 bounces=62 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=0.15s perm=1
+[*] attempt 35 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=2100 bounces=67 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=0.15s perm=1
+[*] attempt 36 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=2050 bounces=149 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=0.15s perm=1
+[*] attempt 37 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=1900 bounces=102 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=0.16s perm=1
+[*] attempt 38 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=1850 bounces=76 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=0.16s perm=1
+[*] attempt 39 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=1700 bounces=69 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=0.17s perm=1
+[*] attempt 40 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=2075 bounces=71 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=0.17s perm=1
+[*] attempt 41 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=2025 bounces=77 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=0.17s perm=1
+[*] attempt 42 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=1875 bounces=68 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=0.18s perm=1
+[*] attempt 43 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=1825 bounces=66 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=0.18s perm=1
+[*] attempt 44 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=2200 bounces=67 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=0.19s perm=1
+[*] attempt 45 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=2050 bounces=74 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=0.19s perm=1
+[*] attempt 46 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=2000 bounces=58 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=0.20s perm=1
+[*] attempt 47 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=1850 bounces=65 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=0.20s perm=1
+[*] attempt 48 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=1700 bounces=67 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=0.20s perm=1
+[*] attempt 49 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=2175 bounces=57 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=0.21s perm=1
+[*] attempt 50 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=2025 bounces=60 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=0.21s perm=1
+[*] attempt 101 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=2150 bounces=67 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=0.42s perm=1
+[*] attempt 201 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=1975 bounces=59 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=0.82s perm=1
+[*] attempt 301 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=1800 bounces=67 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=1.22s perm=1
+[*] attempt 401 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=2150 bounces=32 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=1.63s perm=1
+[*] attempt 501 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=1975 bounces=66 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=2.02s perm=1
+[*] attempt 601 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=1900 bounces=70 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=2.43s perm=1
+[*] attempt 701 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=1725 bounces=63 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=2.82s perm=1
+[*] attempt 801 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=2075 bounces=69 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=3.22s perm=1
+[*] attempt 901 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=1900 bounces=62 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=3.62s perm=1
+[*] attempt 1001 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=1725 bounces=57 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=4.02s perm=1
+[*] attempt 1101 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=2175 bounces=98 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=4.42s perm=1
+[*] attempt 1201 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=2000 bounces=57 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=4.81s perm=1
+[*] attempt 1301 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=1825 bounces=63 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=5.21s perm=1
+[*] attempt 1401 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=2175 bounces=75 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=5.62s perm=1
+[*] attempt 1501 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=2000 bounces=77 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=6.01s perm=1
+[*] attempt 1601 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=1925 bounces=64 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=6.41s perm=1
+[*] attempt 1701 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=1750 bounces=61 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=6.81s perm=1
+[*] attempt 1801 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=2100 bounces=82 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=7.21s perm=1
+[*] attempt 1901 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=1925 bounces=64 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=7.61s perm=1
+[*] attempt 2001 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=1750 bounces=57 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=8.02s perm=1
+[*] attempt 2101 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=2200 bounces=58 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=8.42s perm=1
+[*] attempt 2201 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=2025 bounces=61 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=8.82s perm=1
+[*] attempt 2301 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=1850 bounces=0 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=9.22s perm=1
+[*] attempt 2401 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=2200 bounces=70 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=9.63s perm=1
+[*] attempt 2501 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=2025 bounces=59 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=10.03s perm=1
+[*] attempt 2601 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=1950 bounces=78 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=10.43s perm=1
+[*] attempt 2701 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=1775 bounces=62 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=10.82s perm=1
+[*] attempt 2801 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=2125 bounces=75 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=11.22s perm=1
+[*] attempt 2901 phase=1 stage=1/4 'baseline' timer_ns=2000 spin_ns=1950 bounces=63 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=11.61s perm=1
+[*] timing stage 2/4 'wide-spin': attempts 3001-8000 (5000), timer_ns=2000 spin=200..2500 step=25 period=93, pool=512 scans=64 delay_us=100 spray=8
+[*] attempt 3001 phase=1 stage=2/4 'wide-spin' timer_ns=2000 spin_ns=200 bounces=66 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=12.01s perm=1
+[*] attempt 3101 phase=1 stage=2/4 'wide-spin' timer_ns=2000 spin_ns=1250 bounces=73 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=12.41s perm=1
+[*] attempt 3201 phase=1 stage=2/4 'wide-spin' timer_ns=2000 spin_ns=2200 bounces=65 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=12.82s perm=1
+[*] attempt 3301 phase=1 stage=2/4 'wide-spin' timer_ns=2000 spin_ns=825 bounces=65 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=13.21s perm=1
+[+] phase1 ok at attempt 3365 (stage 2/4 'wide-spin', timer_ns=2000, spin_ns=850, 13.46s)
+[+] phase2 timing focus: timer_ns=2000 spin=800..900 step=25 period=5 (winning spin_ns=850)
+[*] kmem sample cs=0xffffffdd0900b370 ptr=0xffffff88c61bcb40 req=168 alloc=192
+[+] phase2: cred=0xffffff88c61bcb40 cap_val=0xffffffdd0b5187cf
+[*] attempt 3401 phase=2 stage=2/4 'wide-spin' timer_ns=2000 spin_ns=900 bounces=63 bind_rc=0 bind_errno=0 setup_rc=0 elapsed=13.61s perm=0
+[+] ROOT at attempt 3423 (phase2 58, 13.69s)
+[+] tuning cache written: /data/local/tmp/macaron_tune.json (stage=wide-spin timer_ns=2000 spin=200..2500 step=25 period=93 pool=512 scans=64 delay_us=100 spray=8 phase1_attempt=3365)
+[+] uid=0 euid=0 gid=0 egid=0
+[+] setgid(0) ok: gid=0 egid=0
+[+] root shell:
+uid=0(root) gid=0(root) groups=0(root),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid),3012(readtracefs) context=u:r:shell:s0
+-rw-r--r-- 1 root root u:object_r:shell_data_file:s0  39 2026-12-29 23:54 /data/local/tmp/macaron_root_proof
+[+] staged post-ex assets: Magisk APK 6050198 bytes, singularity 14390 bytes, postex 2293 bytes
+[*] starting Singularity Magisk post-ex (tmpfs, no boot patch)
+=== postex start: uid=0 enforce=Permissive ===
+[+] drop_caches
+[*] Singularity Magisk (v30.7 fork, no zygote restart) ...
+[sl-magisk] using apk: /data/local/tmp/singularity-Magisk.apk (6050198 bytes)
+[sl-magisk] extracted magisk64
+[sl-magisk] extracted magiskboot
+[sl-magisk] extracted magiskinit
+[sl-magisk] extracted magiskpolicy
+[sl-magisk] extracted busybox
+[sl-magisk] extracted magisk32
+[sl-magisk] extracted stub.apk
+[sl-magisk] extracted assets/*.sh into /data/adb/magisk
+[sl-magisk] manager already up to date (installed vcode=30700 vname=d5cca8b2, latest vcode=30700 vname=d5cca8b2); skipping install
+[sl-magisk] /debug_ramdisk: mounted=0 entries=[]
+[sl-magisk] mounted tmpfs at /debug_ramdisk
+[sl-magisk] mounted worker tmpfs
+[sl-magisk] WARNING: make-private on worker failed
+[sl-magisk] preinit-device: resetprop: get prop [ro.crypto.state]=[encrypted]
+resetprop: get prop [ro.crypto.type]=[file]
+resetprop: get prop [ro.crypto.metadata.enabled]=[true]
+metadata
+[sl-magisk] magiskpolicy --live --magisk applied
+[sl-magisk] NOT restarting the framework; Zygisk will not inject already-running procs
+[sl-magisk]   (set SL_RESTART_ZYGOTE=1 for the full live_setup.sh behaviour)
+[sl-magisk] post-fs-data ...
+[sl-magisk] magiskd up; ver=d5cca8b2:MAGISK:D (30700)
+[sl-magisk] service ...
+[sl-magisk] boot-complete ...
+[sl-magisk] done. daemon=up ver=d5cca8b2:MAGISK:D (30700) modules=0 manager=installed
+[sl-magisk] NOTE: Zygisk not active for already-running procs (SL_RESTART_ZYGOTE=0)
+[+] singularity rc=0
+[+] manager installed: package:/data/app/~~T8eX2lTrBhCfRcTvl5rmYg==/com.singularity.magisk-SFyqNDvLuz8mv6xj7e6Kkg==/base.apk
+[+] MagiskSU granted to uid 2000
+[+] MagiskSU granted to uid 0
+=== postex done: enforce=Permissive ===
+[+] Magisk policy load confirmed (magiskpolicy --live)
+[+] Magisk daemon up; MagiskSU granted to uid 2000/0
+[+] SELinux restored: enforcing=1 (netpeer=1 openperm=1 extsock=1 alwaysnet=0 cgroup=0 nnp=1 genfs=0 ioctl=0)
+[*] verifying Magisk su under Enforcing ...
+uid=0(root) gid=0(root) groups=0(root),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid),3012(readtracefs) context=u:r:magisk:s0
+Enforcing

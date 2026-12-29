@@ -1,7 +1,8 @@
 # Macaron (CVE-2026-98276) — Engineering Checkpoint
 
-> **FINAL STATUS (2026-12-28): WORKING — with SELinux cleanup, Magisk post-ex, runtime
-> target JSONs and a boot-image gather tool.**
+> **FINAL STATUS (2026-12-29): WORKING — with SELinux cleanup, Magisk post-ex, embedded
+> target JSONs (runtime `-t` override), timing-cache/staged fallback, verbose/file logging
+> and a boot-image gather tool.**
 >
 > The exploit is complete and validated from a clean, unprivileged boot (`adb shell` uid
 > 2000, `u:r:shell:s0`, SELinux Enforcing, no `adb root`/`-k`/`-u`/kprobes). Final chain:
@@ -19,14 +20,21 @@
 > manager, grants MagiskSU to uid 2000/0, and restores enforcing; `su` then works under
 > Enforcing. `-R` reboots via SysRq.
 >
-> Target offsets/struct layouts live in `targets/*.json` and are read **at runtime** with a
-> required `-t <target.json|targets-dir>` (a directory auto-selects by device build); target
-> JSONs are NOT embedded, so a new firmware needs no rebuild. `tools/gather_target.py`
-> creates a target JSON from a boot image (extracts kernel, embedded BTF, symbols via
-> vmlinux-to-elf, structs via pahole, prepare_creds allocation callsite via objdump).
-> The tool now also detects the per-kernel KASLR-leak register, CFI vs. direct
-> `udp_lib_unhash` `sk_data_ready` target, CFI/io_uring/AF_UNIX-stream feature flags and BTF-driven
-> `selinux_state` fields.
+> Target offsets/struct layouts live in `targets/*.json`. Release builds embed every target
+> JSON and auto-select by `ro.build.version.incremental`; `-t <target.json|targets-dir>` is an
+> optional runtime override, so a new firmware needs a rebuild (or `-t` at runtime).
+> `tools/gather_target.py` creates a target JSON from a boot image (extracts kernel, embedded
+> BTF, symbols via vmlinux-to-elf, structs via pahole, prepare_creds allocation callsite via
+> objdump). The tool also detects the per-kernel KASLR-leak register, CFI vs. direct
+> `udp_lib_unhash` `sk_data_ready` target, CFI/io_uring/AF_UNIX-stream feature flags and
+> BTF-driven `selinux_state` fields.
+>
+> Timing: a four-stage timing ladder (baseline, wide spin, long-timer, long-timer-wide) runs
+> automatically after the baseline stage misses, and `--tune` forces a fresh sweep. The
+> winning stage is cached per device at `/data/local/tmp/macaron_tune.json` (validated by
+> target/build/kernel/reclaim/launch UID/CPU mask) and reloaded by later runs. `-v` provides
+> detailed stage/attempt diagnostics; `--auto-log` or `--log FILE` tees all output, including
+> root-shell/Magisk output, to a file. See README and `docs/VALIDATION.md` section 6.
 >
 > **Other models (2026-12-28):** latest OTA boot images for Quest 3S, Quest 2 and Quest Pro
 > were statically verified and their target JSONs are included. Quest 3S matches Quest 3's
