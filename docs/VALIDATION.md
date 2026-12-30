@@ -633,6 +633,38 @@ alternate can produce a Phase 2 hit. It does not establish how often that happen
 whether it beats the default wide-only fallback there; that requires matched Q2 warm-cache
 runs with and without `--phase2-rotate`.
 
+## Q2 split-pool prototype (branch `perf/q2-speed`)
+
+On Quest 2 the main thread's original pin (CPU 3) is on the 1.8 GHz little cluster.
+A microbenchmark creating 256 UDP sockets and closing 255 took ~9.4 ms on CPUs 2-3
+versus ~1.7-1.9 ms on CPUs 4-7. Moving the whole main thread to CPU 7 reduced the
+exploit's per-attempt cost from ~10 ms to ~2.2 ms, but also sharply reduced the rate at
+which race wins became Phase 1 hits: in controlled narrow-band tests the original
+CPU-3 main hit Phase 1 at attempt 224 (2.36 s), while CPU-7-main variants missed
+10,000-attempt runs. Increasing `scans` to 112/160, increasing the pool to 512, or moving
+only `sendto` back to CPU 3 did not restore the hit rate. The working hypothesis is that
+the victim's UDP slab must remain owned by CPU 3; offloading the whole pool to CPU 7
+changes the per-CPU SLUB state that the reclaim depends on.
+
+The included prototype keeps the victim slab on CPU 3. It allocates the first
+`--split-pool N` sockets (default 64 for embedded Q2 targets when CPU 7 is available) on
+CPU 3, allocates and closes the remaining filler sockets on CPU 7, then closes the CPU-3
+fillers and runs the race, park, close and reclaim on the original CPU 3/2 pins. `N=0`
+disables the split; Q3/Q3S and Quest Pro targets keep their previous behavior.
+
+Measured on Q2 build `52322490019800150` with `-S 6000 -W 25 -P 13 --split-pool 64`:
+
+- per-attempt cost was ~5.4-6.8 ms (vs ~10 ms on the original CPU-3 path);
+- one run hit Phase 1 at attempt 407 (2.24 s), Phase 2 at attempt 4806 (25.90 s, Phase 2
+  attempts 4399), and restored SELinux after rooting; the 5,000-attempt test budget
+  stopped before the Phase 3 `cap_bset` raise completed.
+
+The concurrent helper-thread version and the CPU-7 main pin were not included: their
+hit rate was inconsistent in testing. One truncated 10,000-attempt helper run left SELinux
+permissive and was followed by `adb reboot`; the Q2 bridge went offline during that boot,
+so post-reboot Enforcing state could not be re-read. Full-budget Q2 validation (through
+Phase 3 and cleanup), plus validation on other Q2 builds and Quest Pro, is still required.
+
 ## Historical failed attempt (do not repeat)
 
 An earlier cleanup approach zeroed `selinux_state.initialized` (to 0), made SELinux
