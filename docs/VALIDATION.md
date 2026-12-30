@@ -591,6 +591,48 @@ branch's final release binary; the 4.19 planner is based on the logs and the pre
 validated 4.19 long-timer profile, and needs a hardware re-run of the final binary on every
 unit.
 
+## 8. Experimental Phase 2 multi-profile rotation (branch `perf/q2-phase2-rotation`)
+
+The collaborator's warm-cache Q2 benchmark of `093a029` (binary `db8d68fa...`) started all
+three runs at `timing stage 1/4 'cached-wide-spin'`. Phase 1 was 16.0-48.7 s; Phase 2 was
+86-3460 attempts. Iteration 3 rooted at 98.58 s with Phase 2 = 3460 attempts, which is
+~64 s at the observed ~18.5 ms/attempt. Those 3460 values are **Phase 2 race attempts after
+the one-time cred leak**, not cred-leak execution time. The archive contained harness
+summaries and one-touch logs, not the per-iteration device auto-logs, so the presence of
+`phase2 timing fallback` in those three Q2 runs could not be directly checked. The code
+would enter the broad fallback after 256 focus attempts for that winning stage.
+
+This branch adds an opt-in `--phase2-rotate` mode (default off) to test a multi-profile
+Phase 2 schedule on that tail. When the Phase 1 winning stage is a broad short-timer band
+(`spin_period >= 32`, `timer_ns < 4000`), after the 256-attempt focus tail it alternates:
+
+- **winning wide band**: 512 attempts, timer/spin/step/period from the winning stage;
+- **long-timer alternate**: 128 attempts, `timer_ns=8000`, spin `6000..6300` (25 ns step,
+  period 13).
+
+The bands are switched by changing only timer/spin globals and restarting the spin
+permutation; pool, scans, spray, reclaim mode, target offsets, and the race mechanics are
+unchanged. Rotation updates stop if the exploit transitions to Phase 3 (cap raise). The flag
+is intended for an A/B test on Quest 2 hardware where long-timer timing may be the faster
+Phase 2 profile. Without the flag, the binary behaves as `093a029`.
+
+**Quest 3 mechanics/worst-case test** (test build from this branch; the same code path is
+used for a broad short-timer winner on Q2): synthetic cache with
+`stage=wide-spin`, `timer_ns=2000`, `spin=200..2500` (period 93), `-a 20000 -v`, cache
+restored before every run. Full per-run results are in
+[q3_phase2_rotation_sample.csv](validation/q3_phase2_rotation_sample.csv):
+
+- Flag off, 3 runs: Phase 2 attempts `472, 120, 2177`; 2 entered the existing broad fallback.
+- Flag on, 6 runs: Phase 2 attempts `31, 435, 1519, 856, 55, 1107`; 4 entered the rotation.
+  Two runs rooted with the last verbose attempts on the long-timer alternate
+  (`timer_ns=8000`, spin `6000..6300`); the other rotation runs rooted in the winning wide
+  band. All runs rooted and restored SELinux.
+
+This small Quest 3 sample validates the rotation state machine and shows the long-timer
+alternate can produce a Phase 2 hit. It does not establish how often that happens on Q2, nor
+whether it beats the default wide-only fallback there; that requires matched Q2 warm-cache
+runs with and without `--phase2-rotate`.
+
 ## Historical failed attempt (do not repeat)
 
 An earlier cleanup approach zeroed `selinux_state.initialized` (to 0), made SELinux

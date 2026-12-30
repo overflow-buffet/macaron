@@ -91,6 +91,7 @@ sets. This is what makes the root shell keep `CAP_DAC_OVERRIDE`/`CAP_SYS_ADMIN` 
 | `-v` / `--verbose` | detailed diagnostics: effective tuning/profile source, cache and stage decisions, periodic per-attempt timer/spin/bouncer/bind/elapsed data |
 | `--tune` | ignore any cached profile, run the staged timing sweep from the target/CLI baseline, and save the winning profile to `/data/local/tmp/macaron_tune.json` after root |
 | `--no-cache` | do not load or save the tuning cache |
+| `--phase2-rotate` | **experimental, default off.** For a broad short-timer Phase 1 winner, replace the single broad Phase 2 fallback with a rotation between the winning wide band (512 attempts) and the 4.19 long-timer profile (`timer 8000`, spin `6000..6300`, 128 attempts) |
 | `-l FILE` / `--log FILE` | tee all stdout/stderr and root-shell output to FILE |
 | `--auto-log` | tee all output to `/data/local/tmp/macaron_<build>_<timestamp>_<pid>.log`; the exact path is printed |
 | `-a N` | maximum total attempts (default from target JSON); staged-sweep budgets are percentages of this total |
@@ -150,6 +151,13 @@ After Phase 1, Phase 2 starts with a five-value spin focus around the winning sp
 focus does not root, it falls back to the full band of the stage that produced the Phase 1
 hit after 256 attempts for a broad profile (wide/long-timer) or 512 for a narrow profile.
 This avoids multi-thousand-attempt focus tails without changing the race mechanics.
+
+`--phase2-rotate` is an experimental, default-off alternative for the remaining Q2 Phase 2
+tail. When the winning stage is a broad short-timer band (for example the Q2
+`cached-wide-spin` profile), it alternates 512 attempts of that winning band with 128
+attempts of the 4.19 long-timer profile (`timer 8000`, spin `6000..6300`, period 13). It is
+intended for A/B testing on hardware where the long-timer profile may be the faster Phase 2
+timing; without the flag, behavior is unchanged.
 
 The cache is `/data/local/tmp/macaron_tune.json` (schema 1), a flat JSON file validated
 against `target`, `build_incremental`, `kernel_release`, `reclaim`, launch `uid`, and the
@@ -503,8 +511,11 @@ The original timing-cache validation (binary
 The performance/auto-planner work on the current branch is recorded in section 7 and logs
 `q3_perf_cached_fast.log`, `q3_perf_ootb_fast.log`, and `q3_perf_phase2_fallback.log`.
 
-The delivered `macaron` binary was built from this tree with `build.sh`; its SHA-256 is
-`db8d68fa5c06f3e7ceb99f63d24f4bec3ac7d3348dab5f37c87d4b173ee6c8ed` (see `SHA256SUMS`).
+The delivered `macaron` binary on this experimental branch was built from this tree with
+`build.sh`; its SHA-256 is
+`ce892cdf7f9e1575067eafbf2c475e0b423ebb3b07cdd80e2d608c93f134b426` (see `SHA256SUMS`).
+This binary adds `--phase2-rotate` (default off), so default runtime behavior matches the
+`093a029` binary (`db8d68fa...`) validated above.
 The Quest 2/Pro targets were not run on the Quest 3; an explicit wrong-build target is
 refused before the exploit executes. Performance validation for this branch was on the
 primary Quest 3; 4.19 planner behavior is based on collaborator hardware logs and still needs
