@@ -1,6 +1,6 @@
 # Macaron (CVE-2026-98276) — Engineering Checkpoint
 
-> **FINAL STATUS (2026-12-29): WORKING — with SELinux cleanup, Magisk post-ex, embedded
+> **FINAL STATUS (2026-12-30): WORKING — with SELinux cleanup, Magisk post-ex, embedded
 > target JSONs (runtime `-t` override), timing-cache/staged fallback, verbose/file logging
 > and a boot-image gather tool.**
 >
@@ -29,12 +29,17 @@
 > `udp_lib_unhash` `sk_data_ready` target, CFI/io_uring/AF_UNIX-stream feature flags and
 > BTF-driven `selinux_state` fields.
 >
-> Timing: a four-stage timing ladder (baseline, wide spin, long-timer, long-timer-wide) runs
-> automatically after the baseline stage misses, and `--tune` forces a fresh sweep. The
-> winning stage is cached per device at `/data/local/tmp/macaron_tune.json` (validated by
-> target/build/kernel/reclaim/launch UID/CPU mask) and reloaded by later runs. `-v` provides
-> detailed stage/attempt diagnostics; `--auto-log` or `--log FILE` tees all output, including
-> root-shell/Magisk output, to a file. See README and `docs/VALIDATION.md` section 6.
+> Timing: an adaptive planner concentrates 5.10 attempts on the low spin band that measured
+> units win in (first seven baseline values), while generic 4.19 targets probe the family
+> long-timer window and a wide short-timer window early before falling back through the full
+> timer/spin ladder. `--tune` forces a fresh sweep. The cache stores the full winning stage
+> band plus the measured winning spin; broad cached profiles (`wide-spin`/`long-timer`) are
+> applied directly instead of re-walking a narrow baseline. Phase 2 starts with a focus band
+> and falls back to the winning stage band after a bounded focus tail. Startup uses explicit
+> worker readiness and fast KASLR polling; contiguous filler sockets are closed with
+> `close_range()` when available. `-v` provides detailed startup/stage/attempt diagnostics;
+> `--auto-log` or `--log FILE` tees all output, including root-shell/Magisk output, to a file.
+> See README and `docs/VALIDATION.md` section 7.
 >
 > **Other models (2026-12-28):** latest OTA boot images for Quest 3S, Quest 2 and Quest Pro
 > were statically verified and their target JSONs are included. Quest 3S matches Quest 3's

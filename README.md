@@ -24,7 +24,7 @@ A bonus Quest 1 check found its **4.4.205 kernel is not applicable**: UDP bind n
 | Result | uid 0 / gid 0; arbitrary kernel writes → SELinux permissive → cred leak → capability forgery → root |
 | Post-ex | SELinux restored (`initialized=1`, exact policycaps, `enforcing=1`); optional Singularity Magisk (`-M`) |
 | Target data | embedded target bundle auto-selected by `ro.build.version.incremental`; optional `-t` JSON/directory override |
-| Timing | target defaults plus automatic 4-stage fallback; per-device cache at `/data/local/tmp/macaron_tune.json`; `--tune` starts a fresh sweep |
+| Timing | adaptive per-kernel timing planner (fast low-band for 5.10, early wide/long-timer probes for 4.19, full fallbacks); per-device cache at `/data/local/tmp/macaron_tune.json`; `--tune` starts a fresh sweep |
 | Diagnostics | `-v` detailed stage/attempt prints; `--auto-log` / `--log FILE` tees all output to a file |
 | Also validated | Quest 3 build `52433670048800520` / `5.10.246-gd018cc32fc4f` and Quest 2 build `52322490019800150` / `4.19.325-cip132-st16-g01e3f6ad6993`; default root and `-M` |
 | Other models | Quest 3S (5.10) and Quest 2 / Quest Pro (4.19) target JSONs included; all use the AF_UNIX stream reclaim by default; Quest 2 build `52322490019800150` is hardware-validated, while Quest 3S, Quest 2 build `52371960030000150` and Quest Pro remain statically implemented — see [static verification](docs/STATIC_VERIFICATION.md) |
@@ -60,7 +60,7 @@ needs only a JSON and a rebuild, or `-t` at runtime.
 After a successful run:
 
 ```
-[+] phase1 ok at attempt N (stage 1/4 'baseline', timer_ns=..., spin_ns=..., T s)
+[+] phase1 ok at attempt N (stage 1/5 'fast-spin', timer_ns=..., spin_ns=..., T s)
 [+] phase2 timing focus: timer_ns=... spin=... step=... period=5 (winning spin_ns=...)
 [+] ROOT at attempt N (phase2 M, T s)
 [+] uid=0 euid=0 gid=0 egid=0
@@ -102,44 +102,79 @@ sets. This is what makes the root shell keep `CAP_DAC_OVERRIDE`/`CAP_SYS_ADMIN` 
 Default (no `-M`, no `-R`): root, restore SELinux enforcing in memory, exit 0. No reboot
 is needed. `-R` remains available for a full reset / to wipe Magisk's tmpfs.
 
-## Timing cache, staged fallback, and logs
+## Timing planner, cache, and logs
 
-The race is timing-sensitive across units and launch contexts. The tool uses a four-stage
-timing ladder and a per-device cache; target offsets and structure layouts still always come
-from the selected target JSON.
+The race is timing-sensitive across kernel families, units, boots, and launch contexts. The
+tool uses an adaptive timing planner and a per-device cache; target offsets and structure
+layouts still always come from the selected target JSON. The planner changes only
+timer/spin timing; pool, scans, spray, reclaim mode, and target offsets remain as loaded.
 
-| Stage | Timing profile | Share of `-a` |
+**5.10 targets (CFI/io_uring):** measured winners cluster in the low 1700..1850 ns band, so
+the first stage concentrates there. If it misses, the full original ladder follows, so no
+baseline spin candidate is lost.
+
+| Stage | Timing profile | Share of `-a` (cumulative) |
 |---|---|---|
-| 1 | baseline: cached profile, otherwise target JSON/CLI values | 15% |
-| 2 | wide-spin: spin window widened around the stage-1 window, same timer | 25% |
-| 3 | long-timer: `timer_ns=8000`, spin `4000..8200` (25 ns step) | 40% |
-| 4 | long-timer-wide: `timer_ns=8000`, spin `2000..8200` (25 ns step) | 20% |
+| 1 | fast-spin: first seven baseline spins, expanded slightly if a cached winner sits at its edge | first 10% |
+| 2 | baseline: full target/cache band | next 5% (15%) |
+| 3 | wide-spin: spin window widened around the baseline window, same timer | next 25% (40%) |
+| 4 | long-timer: `timer_ns=8000`, spin `4000..8200` (25 ns step) | next 40% (80%) |
+| 5 | long-timer-wide: `timer_ns=8000`, spin `2000..8200` (25 ns step) | final 20% (100%) |
 
-The stages run automatically when no manual timing option (`-n/-s/-d/-S/-W/-P/-r`) is given.
-`--tune` forces the ladder even with manual options and ignores any cached profile. Stage
-changes are printed with attempt ranges and the active timer/spin window. The sweep stops at
-the first Phase 1 hit; the winning stage band is what gets cached, so this is a working-profile
-search rather than an exhaustive benchmark. It only changes timer/spin timing; pool, scans,
-spray, reclaim mode, and target offsets remain as loaded. After Phase 1, Phase 2 focuses on
-a five-point spin window centered on the winning spin, which makes a wide-stage hit much
-faster; the cache still stores the full winning stage band. Use the target's normal attempt
-budget for a real sweep (Q3 200000, Q2 60000), or `-a` for a bounded diagnostic run.
+**4.19 targets (no CFI/io_uring) with generic target timing:** the effective spin varies
+across boots and often sits outside the default 1700..2200 ns band. The planner probes the
+validated long-timer window and a wide short-timer window early instead of spending the whole
+baseline budget on the default narrow band:
+
+| Stage | Timing profile | Budget |
+|---|---|---|
+| 1 | long-timer-probe: `timer_ns=8000`, spin `6000..6300` | 1% of `-a`, capped at 1024 |
+| 2 | fast-spin: first seven target-band spins | 2% of `-a`, capped at 4096 |
+| 3 | wide-spin: target timer, expanded spin window | 10% of `-a`, capped at 20000 |
+| 4 | long-timer: `timer_ns=8000`, spin `4000..8200` | 30% |
+| 5 | long-timer-wide: `timer_ns=8000`, spin `2000..8200` | 20% |
+| 6 | baseline: full target band | remainder |
+
+If the target or cache already carries a broad/calibrated profile (`spin_period >= 32`,
+`timer_ns >= 4000`, or `spin_base_ns >= 3000`), the planner starts directly with that profile
+and keeps the original four-stage wide/long fallback. A cache recorded from a `wide-spin` or
+`long-timer` win is therefore not preceded by a narrow baseline re-walk; cached profiles are
+labelled `cached-<stage>` in the log. The stages run automatically when no manual timing
+option (`-n/-s/-d/-S/-W/-P/-r`) is given. `--tune` forces the planner even with manual
+options and ignores any cached profile. Stage changes print attempt ranges and the active
+timer/spin window. The sweep stops at the first Phase 1 hit; the winning stage band and
+measured winner are cached. Use the target's normal attempt budget (typically 200000 for
+Quest 3/3S, 60000 for the tuned Quest 2 target) or `-a` for a bounded diagnostic run.
+
+After Phase 1, Phase 2 starts with a five-value spin focus around the winning spin. If that
+focus does not root, it falls back to the full band of the stage that produced the Phase 1
+hit after 256 attempts for a broad profile (wide/long-timer) or 512 for a narrow profile.
+This avoids multi-thousand-attempt focus tails without changing the race mechanics.
 
 The cache is `/data/local/tmp/macaron_tune.json` (schema 1), a flat JSON file validated
 against `target`, `build_incremental`, `kernel_release`, `reclaim`, launch `uid`, and the
 launch `cpus_allowed` mask. Normal runs load a valid cache automatically; stale, corrupt, or
-mismatched caches are ignored with a printed reason. The file is written atomically, only
-after a confirmed root, and only for `--tune` runs or an automatic fallback that succeeded
-past the baseline stage. A failed sweep leaves the previous cache untouched. `--no-cache`
-skips both reading and writing it. The race threads require CPUs 2-5 in the launch affinity
-mask; the tool prints the mask and refuses to run if they are missing.
+mismatched caches are ignored with a printed reason. The file stores the full winning stage
+band and the measured winning spin. A `--tune` fast-spin hit saves the full baseline band
+plus that spin, so the next run can re-derive its fast band from the winner while retaining
+the full fallback. Normal runs save when they succeed outside the first stage, so a fallback
+win pins the working profile into the starting stage next time. The file is written
+atomically, only after a confirmed root; a failed sweep leaves the previous cache untouched.
+`--no-cache` skips both reading and writing it. The race threads require CPUs 2-5 in the
+launch affinity mask; the tool prints the mask and refuses to run if they are missing.
 
-`-v` prints the effective tuning profile and source, cache decisions, stage transitions, and
-detailed periodic attempt lines (timer, chosen spin, bouncer count, bind result, setup
-result, elapsed time, enforcement). Use `--auto-log` to tee all stdout/stderr and root-shell
-post-ex output into `/data/local/tmp/macaron_<build>_<timestamp>_<pid>.log`; the exact path
-is printed at startup. `-l FILE` / `--log FILE` uses an explicit path. A typical field
-diagnostic run is:
+Startup overhead is also reduced on every run: workers signal readiness instead of waiting
+for a fixed 100 ms sleep, the kernel log is polled for the KASLR leak after 10 ms (up to eight
+retries) instead of sleeping 120 ms, and contiguous filler-socket closes use `close_range()`
+with a per-fd fallback if the syscall is unavailable. `-v` prints the startup breakdown and
+per-attempt timing profile.
+
+`-v` prints the effective tuning profile and source, cache decisions, stage transitions,
+Phase 2 fallback, and detailed periodic attempt lines (timer, chosen spin, bouncer count,
+bind result, setup result, elapsed time, enforcement). Use `--auto-log` to tee all
+stdout/stderr and root-shell post-ex output into
+`/data/local/tmp/macaron_<build>_<timestamp>_<pid>.log`; the exact path is printed at startup.
+`-l FILE` / `--log FILE` uses an explicit path. A typical field diagnostic run is:
 
 ```bash
 adb shell /data/local/tmp/macaron --tune -a 20000 -v --auto-log
@@ -461,16 +496,19 @@ was restored to Enforcing, and `/debug_ramdisk/su -c 'id; getenforce'` returned 
 `q2_52322490019800150_t8000_sweep.log`, and `q2_52322490019800150_t2000_sweep.log`. See
 `docs/VALIDATION.md`.
 
-Timing-cache, staged-fallback, verbose, and file-logging validation is recorded in
+The original timing-cache validation (binary
+`a633ef6c54876788b26e9e2abbf81d44271c48f24c52730a3734fe75f76a677b`) is recorded in
 [`docs/VALIDATION.md`](docs/VALIDATION.md) section 6 and logs `q3_tuner_release.log`,
 `q3_tuner_forced_fallback.log`, `q3_tuner_cached_longtimer.log`, and `q3_tuner_magisk.log`.
-The final release binary passed a fresh `--tune -a 20000 -v --auto-log` run (baseline
-Phase 1 at attempt 1419, Phase 2 focus root at attempt 1426, SELinux restored).
+The performance/auto-planner work on the current branch is recorded in section 7 and logs
+`q3_perf_cached_fast.log`, `q3_perf_ootb_fast.log`, and `q3_perf_phase2_fallback.log`.
 
 The delivered `macaron` binary was built from this tree with `build.sh`; its SHA-256 is
-`a633ef6c54876788b26e9e2abbf81d44271c48f24c52730a3734fe75f76a677b` (see `SHA256SUMS`).
+`db8d68fa5c06f3e7ceb99f63d24f4bec3ac7d3348dab5f37c87d4b173ee6c8ed` (see `SHA256SUMS`).
 The Quest 2/Pro targets were not run on the Quest 3; an explicit wrong-build target is
-refused before the exploit executes. The Quest 3S target was not run on Quest 3 either.
+refused before the exploit executes. Performance validation for this branch was on the
+primary Quest 3; 4.19 planner behavior is based on collaborator hardware logs and still needs
+a final hardware pass of the release binary.
 
 Reclaim benchmark (pre-switch `macaron`, Quest 3, 19 runs per mode):
 [`docs/RECLAIM_BENCHMARK.md`](docs/RECLAIM_BENCHMARK.md). AF_UNIX was faster in this sample
