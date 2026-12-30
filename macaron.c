@@ -572,7 +572,7 @@ static int target_apply_json(struct macaron_target *t, const char *json)
 	REQ("kernel.symbols.kmem_cache_alloc", kmem_cache_alloc);
 	REQ("kernel.symbols.prepare_creds_alloc_callsite",
 	    prepare_creds_alloc_callsite);
-	REQ("kernel.symbols.kptr_restrict", kptr_restrict);
+	t->kptr_restrict = (uint64_t)target_get_ll(json, "kernel.symbols.kptr_restrict", 0);
 	REQ("structs.selinux_state.size", selinux_state_size);
 	REQ("structs.selinux_state.fields.enforcing", selinux_enforcing);
 	REQ("structs.selinux_state.fields.initialized", selinux_initialized);
