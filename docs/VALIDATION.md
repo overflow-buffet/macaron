@@ -439,6 +439,10 @@ code 0.
 
 ## 6. Timing cache, staged fallback, verbose diagnostics, and file logging
 
+> The runs in this section were made with the pre-performance baseline binary
+> (`a633ef6c...`). The adaptive planner, cache-stage handling, and Phase 2 fallback on the
+> current branch, together with their Quest 3 validation, are in section 7.
+
 All runs below started from `adb shell` uid 2000 / `u:r:shell:s0` / SELinux Enforcing on the
 primary Quest 3 (`53145330044500520`, `5.10.252-ge3ce31dc3774`) and used embedded target
 auto-selection (273 entries; matched build `53145330044500520`). Each used `-v --auto-log`;
@@ -483,6 +487,151 @@ motivated the five-point Phase 2 timing focus now used after every Phase 1 hit.
 Quest 3S, Quest 2, and Quest Pro hardware were not available for this feature-validation
 pass. The long-timer stages use the `timer_ns=8000` and ~6.0-6.3 us spin window previously
 validated on Quest 2 build `52322490019800150`.
+
+## 7. Performance and auto-planner validation (branch `perf/speed-coherence`)
+
+Scope: primary Quest 3 (`53145330044500520`, `5.10.252-ge3ce31dc3774`), from `adb shell`
+uid 2000 / Enforcing. Release binary SHA-256
+`db8d68fa5c06f3e7ceb99f63d24f4bec3ac7d3348dab5f37c87d4b173ee6c8ed`.
+The race/reclaim geometry was not changed: `pool=512`, `scans=64`, `spray=8`, reclaim mode,
+and target offsets are identical to the baseline. The changes are timing order, cache
+selection, worker/KASLR startup coordination, and filler-socket close batching.
+
+The planner uses two kernel-family schedules, plus a direct-start path for broad cached or
+target profiles:
+
+- **5.10 (CFI/io_uring):** the fast band is the first seven values of the target window
+  (`1700..1850` on the stock targets), with 10% of `-a`; the full baseline band keeps the
+  remaining 5% of the original 15% baseline allocation. The original wide-spin,
+  long-timer, and long-timer-wide stages follow.
+- **4.19 (no CFI/io_uring), generic timing:** `long-timer-probe` (8000 ns,
+  `6000..6300`, 1% capped at 1024), fast band (2% capped at 4096), wide-spin (10% capped at
+  20000), then long-timer (30%), long-timer-wide (20%), and the full target band for the
+  remainder. This prevents a failing narrow baseline from burning the whole 30k-attempt
+  share before the wide/long-timer profiles.
+- **Broad cached/target profile:** when the starting band has `spin_period >= 32`,
+  `timer_ns >= 4000`, or `spin_base_ns >= 3000`, the planner starts directly with that
+  profile and keeps the original four-stage fallback. A cache from a `wide-spin` or
+  `long-timer` win is labelled `cached-<stage>` and is not preceded by a narrow baseline
+  re-walk.
+- **Phase 2:** five-point focus around the winning spin; if that fails for 256 focus
+  attempts on a broad profile (or 512 on a narrow one), it returns to the full band of the
+  stage that produced the Phase 1 hit. This bounds the multi-thousand-attempt focus tails
+  observed with broad-stage winners.
+
+### Evidence
+
+1. **Controlled spin-window comparison on Quest 3.** Ten runs each with
+   `--no-cache -a 12000 -S 1700 -W 25 -P 7` versus `-P 21` (same test binary with the
+   startup/close_range work, before the final planner):
+   [q3_perf_spin_window_sample.csv](validation/q3_perf_spin_window_sample.csv).
+   Narrow 1700..1850 ns: 10/10 root, mean wall **1.34 s**, mean Phase 1 **189** attempts,
+   mean Phase 2 **117**. Full 1700..2200 ns: 10/10 root, mean wall **6.22 s**, mean Phase 1
+   **834**, mean Phase 2 **736**. This is why the 5.10 fast band is concentrated on the low
+   values rather than sweeping all 21 equally.
+2. **Final release binary, cache-loaded.** Six runs of `-a 20000 -v`: 6/6 Phase 1 in
+   `fast-spin`, mean wall 2.17 s, mean Phase 1 232, mean Phase 2 294, mean startup ~50 ms.
+   [q3_perf_cached_fast.log](validation/q3_perf_cached_fast.log) records Phase 1 at attempt
+   159 (spin 1775 ns), root at attempt 302 (Phase 2 143), startup 49.7 ms, SELinux restored.
+3. **Final release binary, out-of-the-box (no cache, full default budget).** Four runs of
+   `--no-cache -v` with the default 200000-attempt budget: 4/4 Phase 1 in `fast-spin`,
+   mean wall 2.58 s, mean Phase 1 355, mean Phase 2 278.
+   [q3_perf_ootb_fast.log](validation/q3_perf_ootb_fast.log) records fast-spin attempts
+   1-20000, Phase 1 at attempt 608 (spin 1750 ns), root at attempt 761 (Phase 2 153),
+   startup 52.4 ms, SELinux restored.
+4. **Phase 2 fallback.** [q3_perf_phase2_fallback.log](validation/q3_perf_phase2_fallback.log):
+   cached run with Phase 1 at attempt 291 (spin 1850 ns); after 512 focus attempts the
+   log shows `phase2 timing fallback: stage 1/5 'fast-spin' ... spin=1700..1850 ... period=7`,
+   followed by root at attempt 1202 (Phase 2 911, wall 4.73 s), with SELinux restored.
+5. **Startup and per-attempt overhead.** Startup (to loop) fell from ~244-248 ms with the
+   former fixed sleeps to **48.5-54.6 ms** across the final suite (KASLR logcat first check
+   10 ms, worker readiness instead of 100 ms sleep; workers=1111). The `perf` lines in the
+   committed logs show ~3.82-3.97 ms/attempt versus ~4.0 ms before, with the guarded
+   `close_range()` batching of the 511 filler sockets responsible for roughly 0.17 ms of the
+   grooming time. `close_range()` falls back to the original per-fd loop if unavailable.
+6. **Manual timing override.** A final-binary run with
+   `--no-cache -a 12000 -S 1700 -W 25 -P 7 -v` printed `stages=1`, hit Phase 1 at attempt
+   75 (spin 1725 ns), and rooted at attempt 86, confirming explicit timing flags still bypass
+   the automatic planner.
+7. **Planner-path test for 4.19 on Quest 3 (machinery only).** A temporary test build forced
+   the legacy planner while keeping the Quest 3 target; the override hook was removed from
+   the release binary. At `-a 50000` (three runs) the log showed 6 stages and Phase 1 in
+   `fast-spin` at attempts 534/623/574 after the 500-attempt `long-timer-probe`. At
+   `-a 6000` one run transitioned from the 60-attempt probe and 120-attempt fast band to
+   `wide-spin` and hit at attempt 272 (spin 1525 ns), and another hit in `fast-spin` at
+   attempt 71. Every run restored SELinux. This validates the stage construction and
+   transitions, not actual 4.19 timing.
+8. **Cache-stage handling.** A synthetic cache with `stage=wide-spin`,
+   `spin=200..2500` (period 93) on Quest 3 loaded and started at
+   `timing stage 1/4 'cached-wide-spin'` without a baseline re-walk. A later run that fell
+   through to `stage 2/4 'wide-spin'` saved the wide band; subsequent runs started directly
+   from the cached wide profile. The original baseline cache was restored afterwards.
+
+### Collaborator four-unit logs that drove the 4.19 schedule
+
+The archive `macaron_newbin_hwvalidation_20261229.zip` (binary
+`a633ef6c...`, target overrides included on-device) contained a 2026-12-29 pass on four
+units. With the previous binary, all four reached uid 0 with persistent MagiskSU:
+
+- **Quest 3 eureka** (`52433670036000520`, 5.10.246): Phase 1 winners at 1725, 1800, 1700 ns
+  (attempts 3913, 18774, 1673).
+- **Quest 3S panther** (`3814840036500610`, 5.10.246): winners at 1775, 1750, 1725 ns
+  (attempts 8796, 13497, 8280).
+- **Quest 3S XSE** (`905200020401570`, 5.10.252): winners at 1725, 1725, 1775 ns
+  (attempts 10008, 10196, 9951).
+- **Quest 2 hollywood** (`52242990035800150`, 4.19.325): winners at 1700, 1700, 1325,
+  750 ns across tune/cached runs; one run spent 30k attempts in a baseline cache before
+  `wide-spin` hit at attempt 30478, while the next cached run used the saved wide band and
+  hit at attempt 5862. That boot-to-boot spread and cache behavior directly motivated the
+  early 4.19 probes and the direct start for broad cached profiles.
+
+The Quest 2 target for build `52242990035800150` is not in the embedded bundle (the
+collaborator used `-t`). No Quest 2, Q3S, or XSE hardware was available locally for this
+branch's final release binary; the 4.19 planner is based on the logs and the previously
+validated 4.19 long-timer profile, and needs a hardware re-run of the final binary on every
+unit.
+
+## 8. Experimental Phase 2 multi-profile rotation (branch `perf/q2-phase2-rotation`)
+
+The collaborator's warm-cache Q2 benchmark of `093a029` (binary `db8d68fa...`) started all
+three runs at `timing stage 1/4 'cached-wide-spin'`. Phase 1 was 16.0-48.7 s; Phase 2 was
+86-3460 attempts. Iteration 3 rooted at 98.58 s with Phase 2 = 3460 attempts, which is
+~64 s at the observed ~18.5 ms/attempt. Those 3460 values are **Phase 2 race attempts after
+the one-time cred leak**, not cred-leak execution time. The archive contained harness
+summaries and one-touch logs, not the per-iteration device auto-logs, so the presence of
+`phase2 timing fallback` in those three Q2 runs could not be directly checked. The code
+would enter the broad fallback after 256 focus attempts for that winning stage.
+
+This branch adds an opt-in `--phase2-rotate` mode (default off) to test a multi-profile
+Phase 2 schedule on that tail. When the Phase 1 winning stage is a broad short-timer band
+(`spin_period >= 32`, `timer_ns < 4000`), after the 256-attempt focus tail it alternates:
+
+- **winning wide band**: 512 attempts, timer/spin/step/period from the winning stage;
+- **long-timer alternate**: 128 attempts, `timer_ns=8000`, spin `6000..6300` (25 ns step,
+  period 13).
+
+The bands are switched by changing only timer/spin globals and restarting the spin
+permutation; pool, scans, spray, reclaim mode, target offsets, and the race mechanics are
+unchanged. Rotation updates stop if the exploit transitions to Phase 3 (cap raise). The flag
+is intended for an A/B test on Quest 2 hardware where long-timer timing may be the faster
+Phase 2 profile. Without the flag, the binary behaves as `093a029`.
+
+**Quest 3 mechanics/worst-case test** (test build from this branch; the same code path is
+used for a broad short-timer winner on Q2): synthetic cache with
+`stage=wide-spin`, `timer_ns=2000`, `spin=200..2500` (period 93), `-a 20000 -v`, cache
+restored before every run. Full per-run results are in
+[q3_phase2_rotation_sample.csv](validation/q3_phase2_rotation_sample.csv):
+
+- Flag off, 3 runs: Phase 2 attempts `472, 120, 2177`; 2 entered the existing broad fallback.
+- Flag on, 6 runs: Phase 2 attempts `31, 435, 1519, 856, 55, 1107`; 4 entered the rotation.
+  Two runs rooted with the last verbose attempts on the long-timer alternate
+  (`timer_ns=8000`, spin `6000..6300`); the other rotation runs rooted in the winning wide
+  band. All runs rooted and restored SELinux.
+
+This small Quest 3 sample validates the rotation state machine and shows the long-timer
+alternate can produce a Phase 2 hit. It does not establish how often that happens on Q2, nor
+whether it beats the default wide-only fallback there; that requires matched Q2 warm-cache
+runs with and without `--phase2-rotate`.
 
 ## Historical failed attempt (do not repeat)
 
