@@ -339,9 +339,11 @@ the loader requires the extra cred offsets only when the feature is enabled.
 
 `sk_data_ready_target` is the CFI jump-table stub (`udp_lib_unhash.cfi_jt`) when the kernel
 has Clang CFI, or the direct `udp_lib_unhash` function when CFI is absent. The KASLR leak
-register is emitted per kernel by disassembly (`x28` on 5.10, `x22` on the 4.19 builds).
-Only `selinux_state` fields present in BTF are emitted; the 4.19 layout (32 bytes,
-`enforcing=1`, `initialized=3`) is accepted by the loader.
+register is emitted per kernel by disassembly; it varies across OTA generations (`x28` on
+later 5.10, `x22` on the newer 4.19 builds, and `x26`/`x27`/`x28` on early kernels).
+`selinux_state` fields come from the embedded BTF, or from the built-in family layout when
+BTF is absent; the 4.19 layout (32 bytes, `enforcing=1`, `initialized=3`) is accepted by the
+loader.
 `af_unix_stream` advertises the AF_UNIX order-3 reclaim. It is the automatic default;
 `--reclaim io_uring` forces the io_uring SQE path when the target supports it.
 
@@ -368,10 +370,12 @@ What the gather script does:
    or accepts a raw kernel with `--kernel`.
 2. Runs `vmlinux-to-elf` to recover kallsyms symbols from the kernel.
 3. Finds the **embedded BTF** blob in the kernel image (scans for a valid BTF header; falls
-   back to `--btf <file>` or adb-pulling `/sys/kernel/btf/vmlinux`).
-4. Parses BTF with `pahole` for `cred`, `sock_common`, `sock`, `sk_buff_head`, `inet_sock`,
-   `udp_sock`, `selinux_state`; 4.19 targets also get `cred.securebits`,
-   `cap_inheritable`, and `cap_bset` for Phase 3.
+   back to `--btf <file>` or adb-pulling `/sys/kernel/btf/vmlinux`). If the image has no BTF
+   and no override is supplied, it uses the built-in required 4.19/5.10 family layouts,
+   with `inet_sock.cmsg_flags` and `udp_sock.size` read from the image.
+4. Parses BTF with `pahole` (or uses the built-in family layouts) for `cred`, `sock_common`,
+   `sock`, `sk_buff_head`, `inet_sock`, `udp_sock`, `selinux_state`; 4.19 targets also get
+   `cred.securebits`, `cap_inheritable`, and `cap_bset` for Phase 3.
 5. Computes symbol offsets from `_text`, finds the `kmem_cache_alloc` return address inside
    `prepare_creds` with `llvm-objdump` (the perf cred-leak callsite), and computes the
    `modprobe_path` pointer addends. It also selects the `sk_data_ready` target (CFI stub or
@@ -379,6 +383,43 @@ What the gather script does:
    `process_preds` to find which register holds `_ctype` for the KASLR leak. It enables the
    Phase 3 capability-raise feature for the 4.19 Q2/Quest Pro kernels only.
 6. Records build/kernel banner and SHA-256 provenance, then writes `targets/<name>.json`.
+
+**Older OTA images (`CONFIG_KALLSYMS_ALL=n` and/or no embedded BTF):** kallsyms can include
+functions but omit `_text` and data symbols (`_ctype`, `udp_prot`, `init_net`,
+`selinux_state`, `modprobe_path`), and earlier builds have no embedded BTF.
+`gather_target.py` handles both directly from the boot image without a matching kernel source
+tree or build:
+
+- infers the arm64 image base (`_text`) from `_stext` (`4.19`: `_stext-0x1000`,
+  `5.10`: `_stext-0x10000`), re-bases the
+  `vmlinux-to-elf` output for correct disassembly, and keeps the recovered function-symbol
+  addresses;
+- locates `_ctype` by the stable Linux `_ctype[256]` table plus its `process_preds`
+  reference;
+- locates `udp_prot` by the `struct proto` layout, its `"UDP"` name, and the
+  `udp_lib_hash`/`udp_lib_unhash` pointers (also validating `obj_size` when BTF is present);
+- resolves `init_net` from the `setup_net` call argument in `net_ns_init`;
+- identifies `selinux_state` from the repeated data references in `selinux_setprocattr`;
+- locates `modprobe_path` by its unique `/sbin/modprobe` initializer;
+- when BTF is absent, uses the built-in required layouts for 4.19 or 5.10 and reads
+  `inet_sock.cmsg_flags` from the `ip_cmsg_recv_offset` prologue and `udp_sock.size` from
+  `udp_prot.obj_size`. This matters for early kernels: 4.19.81 has `cmsg_flags=0x2de` and
+  `udp_sock=0x440`, while 4.19.157+ has `0x32e` and `0x480`. BTF-less targets record
+  `btf_sha256: null` and `btf_source: builtin-<family>-layouts`;
+- if the required 8-byte writes at `modprobe_path + addend` would cross its 256-byte array,
+  selects `uevent_helper[256]` as the write scratch and records
+  `provenance.write_scratch`, `write_scratch_offset`, and `actual_modprobe_path`.
+  `kernel.symbols.modprobe_path` is the selected scratch address the exploit uses.
+
+The older Quest 3 targets `q3_50151600073800510.json` (kernel `5.10.198-01553`) and
+`q3_50473320162100510.json` (kernel `5.10.205-01712`), and the early firmware targets
+`q2_51272100125100150.json` (Quest 2 `4.19.157`), `q2_9248600200800000.json` (Quest 2
+`4.19.81`, the earliest Quest 2 OTA), `q3_49698210068300510.json` (Quest 3 `5.10.160+`), and
+`q3s_285790073600610.json` (Quest 3S `5.10.198-01553`) were generated this way from their
+OTA `boot.img` images. `gather-all.ps1` no longer skips `CONFIG_KALLSYMS_ALL=n` when the
+embedded config reports it; the `MinKernel` floor still applies only when no embedded config
+is available. These early targets are gather/static-supported; hardware validation of the
+exploit on the early firmware remains pending.
 
 Tool overrides: `VMLINUX_TO_ELF`, `LLVM_NM`, `LLVM_OBJDUMP`, `PAHOLE`, `ADB` environment
 variables (defaults: `vmlinux-to-elf` from PATH or `/home/henry/vmlinuxenv/bin/`,

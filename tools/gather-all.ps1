@@ -8,8 +8,9 @@
 #   - Runs -Jobs zips in parallel per family (default 8)
 #   - Reads build incremental + security patch from each zip's OTA metadata
 #   - Kernel gate (after boot.img, before vmlinux-to-elf):
-#       1. Embedded config IKCFG_ST..IKCFG_ED: CONFIG_KALLSYMS_ALL=n -> SKIP
-#       2. Fallback: kernel release incl. commit count vs per-family MinKernel
+#       1. Embedded config IKCFG_ST..IKCFG_ED: CONFIG_KALLSYMS_ALL=n is allowed
+#          (gather_target.py recovers the omitted data symbols from the boot image)
+#       2. Missing embedded config: kernel release incl. commit count vs per-family MinKernel
 #   - Works on Windows (pwsh 7) and Linux (pwsh 7; native pahole, no WSL)
 #
 # Examples:
@@ -326,7 +327,7 @@ foreach ($fam in $families) {
 
         $skipReason = $null
         if ($info.KallsymsAll -eq $false) {
-            $skipReason = "CONFIG_KALLSYMS_ALL not enabled (embedded config)"
+            Write-ZipLog "CONFIG_KALLSYMS_ALL not enabled (embedded config); using boot-image data-symbol recovery"
         } elseif ($info.KallsymsAll -ne $true -and $info.Key -and $minKey -and $info.Key -lt $minKey) {
             $skipReason = "kernel $($info.Release) < $using:famMinKernel (fallback; no embedded config)"
         }

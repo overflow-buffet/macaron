@@ -79,6 +79,28 @@ completed both modes with exit code 0:
 
 Details are in [VALIDATION.md](VALIDATION.md); logs are under `docs/validation/`.
 
+## Older OTA gather coverage (2026-12-30)
+
+The older OTA boot images were run through `tools/gather_target.py` directly, without
+supplying BTF or any kernel source/build tree. This is gather/static verification only: the
+exploit has not been run on these early firmware builds.
+
+| Model | Build | Kernel | Image facts | Image-derived values / target |
+|---|---|---|---|---|
+| Quest 2 | `9248600200800000` | `4.19.81+` | No BTF, `CONFIG_KALLSYMS_ALL=y`, no CFI, x28 leak | Earliest Quest 2 OTA. `udp_sock=0x440`, `inet_sock.cmsg_flags=0x2de`; AF_UNIX reclaim, `cap_bset_raise` enabled. `targets/q2_9248600200800000.json`. |
+| Quest 2 | `51272100125100150` | `4.19.157-01608-gfa3da926465c` | No BTF, `CONFIG_KALLSYMS_ALL=n`, no CFI, x27 leak | Data symbols recovered from the image; `udp_sock=0x480`, `cmsg_flags=0x32e`. `modprobe_path` alignment cannot hold the init-pointer write, so the write scratch is `uevent_helper` at offset `0x1732300`. `targets/q2_51272100125100150.json`. |
+| Quest 3 | `49698210068300510` | `5.10.160+` | No BTF, `CONFIG_KALLSYMS_ALL=n`, **non-CFI**, x26 leak, io_uring present | Data symbols and base recovered; `udp_sock=0x4c0`, `cmsg_flags=0x356`. `targets/q3_49698210068300510.json`. |
+| Quest 3S | `285790073600610` | `5.10.198-01553-ge399b8f74d20` | BTF present, `CONFIG_KALLSYMS_ALL=n`, CFI, x28 leak | Data symbols recovered; same 5.10 required layouts. `targets/q3s_285790073600610.json`. |
+
+BTF-less targets record `btf_sha256: null` and `btf_source: builtin-4.19-layouts` or
+`builtin-5.10-layouts`; no fake BTF hash is emitted. `q2_51272100125100150.json` also records
+`provenance.write_scratch`, `write_scratch_offset`, and `actual_modprobe_path` so the
+`uevent_helper` substitution is explicit. The two older Quest 3 targets
+(`q3_50151600073800510.json`, `q3_50473320162100510.json`) were generated the same way; the
+Quest 3S `975580088200610` target was already present. Quest 1 (`4.4.205`) remains
+inapplicable for the current chain, as documented in
+[QUEST1_STATIC_CHECK.md](QUEST1_STATIC_CHECK.md).
+
 ## Exact kernel sources and inputs
 
 The user-provided source trees match the boot images:
