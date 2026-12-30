@@ -87,6 +87,7 @@ exploit has not been run on these early firmware builds.
 
 | Model | Build | Kernel | Image facts | Image-derived values / target |
 |---|---|---|---|---|
+| Quest Pro | `49817240250200320` | `4.19.81+` | No BTF, `CONFIG_KALLSYMS_ALL=n`, no CFI, x22 leak | Earliest public Quest Pro OTA. `udp_sock=0x440`, `inet_sock.cmsg_flags=0x2de`; `udp_prot` recovered from its NUL-padded name and `obj_size` despite relocation-zeroed pointers, plus `_ctype`/`init_net`/`selinux_state`/`modprobe_path`. AF_UNIX reclaim, `cap_bset_raise` enabled. `targets/QPro_49817240250200320.json`. |
 | Quest 2 | `9248600200800000` | `4.19.81+` | No BTF, `CONFIG_KALLSYMS_ALL=y`, no CFI, x28 leak | Earliest Quest 2 OTA. `udp_sock=0x440`, `inet_sock.cmsg_flags=0x2de`; AF_UNIX reclaim, `cap_bset_raise` enabled. `targets/q2_9248600200800000.json`. |
 | Quest 2 | `51272100125100150` | `4.19.157-01608-gfa3da926465c` | No BTF, `CONFIG_KALLSYMS_ALL=n`, no CFI, x27 leak | Data symbols recovered from the image; `udp_sock=0x480`, `cmsg_flags=0x32e`. `modprobe_path` alignment cannot hold the init-pointer write, so the write scratch is `uevent_helper` at offset `0x1732300`. `targets/q2_51272100125100150.json`. |
 | Quest 3 | `49698210068300510` | `5.10.160+` | No BTF, `CONFIG_KALLSYMS_ALL=n`, **non-CFI**, x26 leak, io_uring present | Data symbols and base recovered; `udp_sock=0x4c0`, `cmsg_flags=0x356`. `targets/q3_49698210068300510.json`. |
@@ -100,6 +101,11 @@ BTF-less targets record `btf_sha256: null` and `btf_source: builtin-4.19-layouts
 Quest 3S `975580088200610` target was already present. Quest 1 (`4.4.205`) remains
 inapplicable for the current chain, as documented in
 [QUEST1_STATIC_CHECK.md](QUEST1_STATIC_CHECK.md).
+
+The local Quest Pro kernel history contains QPro project builds around `4906816` and
+`5000039`, but not the exact `4981724` build commit. The oldest QPro target was therefore
+validated directly from the boot image's instructions and data: the `sock`, `cred`,
+`cmsg_flags`, `udp_sock`, and `inet_init`/`udp_prot` checks all match the recovered values.
 
 ## Exact kernel sources and inputs
 

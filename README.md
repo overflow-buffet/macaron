@@ -390,22 +390,23 @@ functions but omit `_text` and data symbols (`_ctype`, `udp_prot`, `init_net`,
 `gather_target.py` handles both directly from the boot image without a matching kernel source
 tree or build:
 
-- infers the arm64 image base (`_text`) from `_stext` (`4.19`: `_stext-0x1000`,
-  `5.10`: `_stext-0x10000`), re-bases the
-  `vmlinux-to-elf` output for correct disassembly, and keeps the recovered function-symbol
-  addresses;
+- infers the arm64 image base (`_text`) by aligning `_stext` down to the link boundary
+  (64 KiB on 4.19, 2 MiB on 5.10), re-bases the `vmlinux-to-elf` output for correct
+  disassembly, and keeps the recovered function-symbol addresses;
 - locates `_ctype` by the stable Linux `_ctype[256]` table plus its `process_preds`
   reference;
 - locates `udp_prot` by the `struct proto` layout, its `"UDP"` name, and the
-  `udp_lib_hash`/`udp_lib_unhash` pointers (also validating `obj_size` when BTF is present);
+  `udp_lib_hash`/`udp_lib_unhash` pointers when present (also validating `obj_size` when BTF
+  is present). The 32-byte NUL-padded name plus `obj_size` also identify it when the raw
+  Image leaves its relocation-zeroed function pointers unset;
 - resolves `init_net` from the `setup_net` call argument in `net_ns_init`;
 - identifies `selinux_state` from the repeated data references in `selinux_setprocattr`;
 - locates `modprobe_path` by its unique `/sbin/modprobe` initializer;
 - when BTF is absent, uses the built-in required layouts for 4.19 or 5.10 and reads
   `inet_sock.cmsg_flags` from the `ip_cmsg_recv_offset` prologue and `udp_sock.size` from
-  `udp_prot.obj_size`. This matters for early kernels: 4.19.81 has `cmsg_flags=0x2de` and
-  `udp_sock=0x440`, while 4.19.157+ has `0x32e` and `0x480`. BTF-less targets record
-  `btf_sha256: null` and `btf_source: builtin-<family>-layouts`;
+  `udp_prot.obj_size`. This matters for early kernels: 4.19.81 (Quest 2 and Quest Pro) has
+  `cmsg_flags=0x2de` and `udp_sock=0x440`, while 4.19.157+ has `0x32e` and `0x480`.
+  BTF-less targets record `btf_sha256: null` and `btf_source: builtin-<family>-layouts`;
 - if the required 8-byte writes at `modprobe_path + addend` would cross its 256-byte array,
   selects `uevent_helper[256]` as the write scratch and records
   `provenance.write_scratch`, `write_scratch_offset`, and `actual_modprobe_path`.
@@ -415,11 +416,13 @@ The older Quest 3 targets `q3_50151600073800510.json` (kernel `5.10.198-01553`) 
 `q3_50473320162100510.json` (kernel `5.10.205-01712`), and the early firmware targets
 `q2_51272100125100150.json` (Quest 2 `4.19.157`), `q2_9248600200800000.json` (Quest 2
 `4.19.81`, the earliest Quest 2 OTA), `q3_49698210068300510.json` (Quest 3 `5.10.160+`), and
-`q3s_285790073600610.json` (Quest 3S `5.10.198-01553`) were generated this way from their
-OTA `boot.img` images. `gather-all.ps1` no longer skips `CONFIG_KALLSYMS_ALL=n` when the
-embedded config reports it; the `MinKernel` floor still applies only when no embedded config
-is available. These early targets are gather/static-supported; hardware validation of the
-exploit on the early firmware remains pending.
+`q3s_285790073600610.json` (Quest 3S `5.10.198-01553`), and
+`QPro_49817240250200320.json` (Quest Pro `4.19.81`, the earliest public Quest Pro OTA) were
+generated this way from their OTA `boot.img` images. `gather-all.ps1` no longer skips
+`CONFIG_KALLSYMS_ALL=n` when the embedded config reports it; the `MinKernel` floor still
+applies only when no embedded config is available. These early targets are
+gather/static-supported; hardware validation of the exploit on the early firmware remains
+pending.
 
 Tool overrides: `VMLINUX_TO_ELF`, `LLVM_NM`, `LLVM_OBJDUMP`, `PAHOLE`, `ADB` environment
 variables (defaults: `vmlinux-to-elf` from PATH or `/home/henry/vmlinuxenv/bin/`,

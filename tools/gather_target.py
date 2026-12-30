@@ -17,11 +17,11 @@ kallsyms to an ELF with vmlinux-to-elf, and derives every offset the exploit nee
   * the 4.19-only Q2/Quest Pro capability-bounding-set raise feature and its
     cap_inheritable/cap_bset cred offsets
 
-  * for kernels built with CONFIG_KALLSYMS_ALL=n (older Quest 3/Quest 2 builds),
+  * for kernels built with CONFIG_KALLSYMS_ALL=n (older Quest 2/3/3S/Pro builds),
     recovers `_text`, `_ctype`, `udp_prot`, `init_net`, `selinux_state`, and
     `modprobe_path` directly from the boot image using struct layouts,
     fixed/initialized data signatures, and function-reference anchors.
-  * for OTA kernels without embedded BTF (older Quest 2/Quest 3 images),
+  * for OTA kernels without embedded BTF (older Quest 2/3/Pro images),
     supplies the small set of struct layouts from a built-in 4.19/5.10 family
     profile and reads the image-specific `inet_sock.cmsg_flags` and
     `udp_sock.size` from code/data; no matching kernel source tree,
@@ -525,20 +525,31 @@ def recover_missing_data_symbols(syms, kernel, text, elf_path, objdump,
             base_off = pos - name_off
             if base_off < 0 or base_off + proto_size > len(kernel):
                 continue
-            if unhash_fn is not None:
-                v = struct.unpack_from("<Q", kernel,
-                                       base_off + unhash_off)[0]
-                if v != unhash_fn:
+            # struct proto.name is a NUL-padded 32-byte field.  This rejects
+            # unrelated strings that merely contain "UDP\0" (e.g. a rodata
+            # string table followed by other text).
+            if any(kernel[pos + 4:pos + 32]):
+                continue
+            # Raw arm64 Images built with RELA relocations have zero function
+            # pointers in struct proto until the loader applies relocations.
+            # Validate pointers that are present, but tolerate the all-zero
+            # pre-relocation form (obj_size still identifies the real object).
+            bad_ptr = False
+            for off, fn in ((unhash_off, unhash_fn), (hash_off, hash_fn)):
+                if fn is None:
                     continue
-            if hash_fn is not None:
-                v = struct.unpack_from("<Q", kernel, base_off + hash_off)[0]
-                if v != hash_fn:
-                    continue
+                v = struct.unpack_from("<Q", kernel, base_off + off)[0]
+                if v and v != fn:
+                    bad_ptr = True
+                    break
+            if bad_ptr:
+                continue
+            v = struct.unpack_from("<I", kernel, base_off + obj_size_off)[0]
             if udp_size is not None:
-                v = struct.unpack_from("<I", kernel,
-                                       base_off + obj_size_off)[0]
                 if v != udp_size:
                     continue
+            elif not (0x100 <= v <= 0x2000 and (v & 0x3F) == 0):
+                continue
             cands.append(text + base_off)
         if len(cands) != 1:
             die(f"could not uniquely locate udp_prot from boot image "
@@ -827,18 +838,18 @@ def main():
         syms = parse_nm(nm.stdout)
         if "_text" not in syms and "_stext" in syms and len(elf) >= 20:
             # CONFIG_KALLSYMS_ALL=n omits _text (and data symbols) from
-            # kallsyms.  vmlinux-to-elf then bases the image at _stext.  The
-            # arm64 Image base is 2 MiB aligned; recover _text from _stext
-            # and rebuild the ELF at the true base so disassembly addresses
-            # line up with the kernel bytes.
+            # kallsyms.  vmlinux-to-elf may then base the image at _stext.
+            # The arm64 link base is 64 KiB aligned on 4.19 and 2 MiB aligned
+            # on 5.10; align _stext down and rebuild the ELF at the true base so
+            # disassembly addresses line up with the kernel bytes.
             e_machine = struct.unpack_from("<H", elf, 18)[0]
             if e_machine == 183:  # EM_AARCH64
                 stext = syms["_stext"]
                 rel = release or ""
                 if rel.startswith("4.19"):
-                    text_base = stext - 0x1000
+                    text_base = stext & ~0xFFFF
                 elif rel.startswith("5.10"):
-                    text_base = stext - 0x10000
+                    text_base = stext & ~0x1FFFFF
                 else:
                     text_base = stext & ~0x1FFFFF
                 if text_base and 0 < stext - text_base < 0x200000:

@@ -91,17 +91,20 @@
 >
 > **Older OTA gather support (2026-12-30):** `tools/gather_target.py` now generates
 > target JSONs for older OTA images with `CONFIG_KALLSYMS_ALL=n` and/or no embedded BTF.
-> It infers the arm64 `_text` base, recovers missing data symbols from image signatures and
-> function-reference anchors, and uses built-in required 4.19/5.10 struct layouts when BTF is
-> absent. Image-specific `inet_sock.cmsg_flags` and `udp_sock.size` are read from
+> It infers the arm64 `_text` base by aligning `_stext` to the family link boundary, recovers
+> missing data symbols from image signatures and function-reference anchors (including
+> relocation-zeroed `struct proto` pointers, identified by the NUL-padded name and
+> `obj_size`), and uses built-in required 4.19/5.10 struct layouts when BTF is absent.
+> Image-specific `inet_sock.cmsg_flags` and `udp_sock.size` are read from
 > `ip_cmsg_recv_offset` and `udp_prot.obj_size`, covering early differences (4.19.81:
 > `cmsg_flags=0x2de`, `udp_sock=0x440`; 4.19.157: `0x32e`, `0x480`; 5.10.160: `0x356`,
 > `0x4c0`). When `modprobe_path`'s low byte cannot hold the required 8-byte writes, the
 > gatherer selects `uevent_helper[256]` as the write scratch and records that in provenance.
 > New target JSONs cover Quest 2 `4.19.81` (earliest Quest 2 OTA) and `4.19.157`, Quest 3
-> `5.10.160+`, Quest 3S `5.10.198-01553`, plus the two older Quest 3 targets. These early
-> targets are gather/static-supported; exploit hardware validation on them remains pending.
-> See `README.md` and `docs/STATIC_VERIFICATION.md`.
+> `5.10.160+`, Quest 3S `5.10.198-01553`, Quest Pro `4.19.81` (earliest public Quest Pro
+> OTA), plus the two older Quest 3 targets. These early targets are gather/static-supported;
+> exploit hardware validation on them remains pending. See `README.md` and
+> `docs/STATIC_VERIFICATION.md`.
 >
 > The sections below are the chronological engineering log from earlier in development.
 > The "Best current final-chain design", "Exact immediate next steps" and references to
