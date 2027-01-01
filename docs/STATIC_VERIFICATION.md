@@ -48,9 +48,9 @@ reached Phase 1 at attempt 2763 and ROOT at attempt 10420 in 111.04 s, then relo
 policy and restored SELinux Enforcing. This validates the vulnerable race, AF_UNIX
 order-3 reclaim, cred leak, 4.19 SELinux layout and cleanup on hardware for this build.
 On this Q2 the shell capability bounding set is `0xc0` and the shell starts with
-`securebits=0x2f` (locked `SECURE_NOROOT`), unlike Quest 3 where `CapBnd` is full and
-securebits are zero. The 4.19 Q2/Quest Pro targets therefore enable a Phase 3
-`cap_bset_raise` feature; its BTF layout (`cred.securebits=0x24`,
+`securebits=0x2f` (locked `SECURE_NOROOT`), whereas the unlocked Quest 3 units observed
+earlier had `CapBnd` full and securebits zero. The 4.19 Q2/Quest Pro targets therefore
+enable a Phase 3 `cap_bset_raise` feature; its BTF layout (`cred.securebits=0x24`,
 `cap_inheritable=0x28`, `cap_permitted=0x30`, `cap_effective=0x38`, `cap_bset=0x40`) is
 identical on all four 4.19 boot images in the repo. A second UAF hit writes a pointer mask
 into `cap_bset` and an aligned pointer at `securebits`, clearing `SECURE_NOROOT` while
@@ -59,6 +59,31 @@ placing its high 32 bits in the low half of `cap_inheritable`. The pre-Phase-3 `
 (`q2_52322490019800150_magisk_capraise.log`: Phase 1 attempt 120, ROOT 1519, cap raise
 1993, MagiskSU uid 0 under Enforcing) are in [VALIDATION.md](VALIDATION.md). The other 4.19
 targets have the same feature enabled but remain hardware-pending.
+
+## Quest 3 locked-retail shell with `CapBnd=0xc0`
+
+A Quest 3 build `53145330044500520` (`5.10.252-ge3ce31dc3774`) that was switched back to
+retail mode relocked its bootloader and factory-reset. Its shell then reported
+`CapBnd=00000000000000c0` and `CapInh=0` under Enforcing, not the full bounding set seen on
+the earlier unlocked test units. The kernel chain was still vulnerable: `./macaron -M`
+reached Phase 1 at attempt 173 and ROOT at attempt 350, but the root child could not write
+`/data/local/tmp/macaron_root_proof` or `postex.log` (the directory is `0771 shell:shell`)
+and Magisk did not start.
+
+The Q3 cred layout on this boot image is the same as the 4.19 layout for Phase 3
+(`securebits=0x24`, `cap_inheritable=0x28`, `cap_permitted=0x30`, `cap_effective=0x38`,
+`cap_bset=0x40`). Enabling `cap_bset_raise` made the existing second-UAF mechanism work
+unchanged on the 5.10/CFI kernel. The target is now embedded with the feature enabled, and
+the exploit checks `CapBnd` and `securebits` after root, skipping Phase 3 when the bounding
+set is already sufficient (the first mask attempt on this unit had union `0x7ffffffff`,
+35 capabilities). `tools/gather_target.py` emits the feature and extra cred offsets for
+both 4.19 and 5.10 targets.
+
+Final default embedded-target validation (`macaron -M -a 20000`,
+`q3_53145330044500520_locked_capraise_magisk.log`): Phase 1 at attempt 312, ROOT at 986,
+Phase 3 `cap_bset` raised at 1254, Magisk policy reapplied and daemon confirmed, MagiskSU
+granted to uid 2000/0, SELinux restored to Enforcing, `su` returned uid 0 in
+`u:r:magisk:s0`, and the process exited 0. No reboot was performed.
 
 ## Quest 3 build `52433670048800520` hardware validation update
 
@@ -452,8 +477,12 @@ Macaron chain at earlier revisions.
   still need a hardware run.
 - **Quest 3 build `52433670048800520`: hardware-validated.** The target from the remote
   target pack completed default mode and `-M` on a bootloader-unlocked test unit starting
-  from the same unprivileged shell/Enforcing state; it uses the existing 5.10 chain with
-  `cap_bset_raise` disabled.
+  from the same unprivileged shell/Enforcing state; it uses the existing 5.10 chain and
+  skips Phase 3 because that unit had a full bounding set.
+- **Quest 3 build `53145330044500520` locked-retail: hardware-validated.** A factory-reset,
+  bootloader-relocked unit with shell `CapBnd=0xc0` reached root via the existing 5.10
+  chain, used the runtime-gated Phase 3 to raise `cap_bset`, and completed the full Magisk
+  flow (`su` uid 0 under Enforcing) without a reboot.
 - **Quest 2 build `52322490019800150`: hardware-validated.** The follow-up runs confirmed
   the race, AF_UNIX order-3 reclaim, cred leak, 4.19 SELinux layout, policy reload, the
   Phase 3 capability raise and the complete Magisk flow on hardware. The main tuning lesson

@@ -5,9 +5,12 @@ escalates to uid 0 / gid 0, then restores SELinux to Enforcing cleanly (or, with
 starts fuguquest-style Singularity Magisk first). Validated on a pristine shell-domain
 boot with no root-only setup. **Quest 2 build `52322490019800150` is hardware-validated**
 and **Quest 3 build `52433670048800520` is also hardware-validated**, including `-M`
-Magisk post-ex on both (the Quest 2 run needed 8 us timer/spin tuning and the 4.19-only
+Magisk post-ex on both (the Quest 2 run needed 8 us timer/spin tuning and the
 Phase 3 capability raise; the second Quest 3 build was tested on an unlocked-bootloader
 unit starting from uid 2000 / Enforcing; see [docs/VALIDATION.md](docs/VALIDATION.md)).
+Quest 3 build `53145330044500520` is also hardware-validated on a factory-reset,
+bootloader-relocked retail unit whose shell has `CapBnd=0xc0`: Phase 3 raises the
+bounding set after root and `-M` starts Magisk without a reboot.
 Quest 3S, the other Quest 2 build and Quest Pro remain statically implemented with their
 own target JSONs and reclaim selection.
 **AF_UNIX SOCK_STREAM page-fragment reclaim is the default on every target**; the 5.10
@@ -75,10 +78,12 @@ With `-M`, the output continues with the Magisk post-ex, `magiskpolicy --live --
 `magiskd up`, MagiskSU granted to uid 2000/0, and a `su -c 'id; getenforce'` check under
 Enforcing (`uid=0`, `context=u:r:magisk:s0`, `Enforcing`).
 
-On Quest 2 / Quest Pro targets (4.19), the output also includes the Phase 3 capability-raise
-lines (`phase3: ...`, `cap_bset raised at attempt ...`) and the root child's capability
-sets. This is what makes the root shell keep `CAP_DAC_OVERRIDE`/`CAP_SYS_ADMIN` across the
-`exec` and lets `-M` work on the Q2 shell's `CapBnd=0xc0`.
+On targets whose shell starts with a restricted capability bounding set (`CapBnd=0xc0`),
+including Quest 2 / Quest Pro and factory-reset, bootloader-relocked Quest 3/3S units, the
+output also includes the Phase 3 capability-raise lines (`phase3: ...`,
+`cap_bset raised at attempt ...`) and the root child's capability sets. This is what makes
+the root shell keep `CAP_DAC_OVERRIDE`/`CAP_SYS_ADMIN` across the `exec` and lets `-M` work.
+On full-cap units the runtime gate skips Phase 3.
 
 ## Options
 
@@ -209,11 +214,14 @@ The exploit never leaves SELinux uninitialized:
 - **Phase 2** writes `cred->cap_effective` and `cred->cap_permitted` (pointer masks
   `…cf` and `…ef`, providing CAP_SETGID/CAP_SETUID and more); the loop calls
   `setgid(0)` then `setuid(0)`.
-- **Phase 3 (4.19 Quest 2 / Quest Pro only; `kernel.features.cap_bset_raise`)**: the Q2
-  shell starts with `securebits=0x2f` (locked `SECURE_NOROOT`) and `CapBnd=0xc0`, so a root
-  `exec` would recompute an empty permitted set even after Phase 2. After root, Macaron
-  re-leaks the current root cred (Phase 2's `setuid(0)` allocated a new cred) and performs
-  a second UAF hit. One hlist write puts a cred-address pointer mask into `cred->cap_bset`;
+- **Phase 3 (restricted-cap shells; `kernel.features.cap_bset_raise`)**: a Quest 2 /
+  Quest Pro shell normally starts with `securebits=0x2f` (locked `SECURE_NOROOT`) and
+  `CapBnd=0xc0`; a factory-reset, retail-mode Quest 3/3S shell can also report
+  `CapBnd=0xc0` (with `securebits=0`). A root `exec` then lacks capability bits outside
+  the bounding set. After root, Macaron checks the current `CapBnd` and `securebits`;
+  when the bounding set is already sufficient it skips Phase 3. Otherwise it re-leaks the
+  current root cred (Phase 2's `setuid(0)` allocated a new cred) and performs a second UAF
+  hit. One hlist write puts a cred-address pointer mask into `cred->cap_bset`;
   the other writes a 64-byte-aligned pointer at `cred->securebits`, which clears
   `securebits[5:0]` and places that pointer's high 32 bits into the low half of
   `cred->cap_inheritable`. The runtime mask selection picks writable pointer values whose
@@ -229,9 +237,9 @@ The exploit never leaves SELinux uninitialized:
 - With `-M`, `magiskpolicy --live --magisk` performs that policy reload (adding Magisk's
   domain rules); `macaron` checks `/data/local/tmp/sl_result` for `sl_magisk_sepolicy=ok` and
   skips the stock reload in that case, so the Magisk policy stays installed.
-- The root shell child is a fresh `exec` of `/system/bin/sh` while uid==0, so it has the
-  full capability set (the forged pointer credential does not need full caps for later
-  stages).
+- The root shell child is a fresh `exec` of `/system/bin/sh` while uid==0. On a full-cap
+  unit it has the full capability set; on a restricted-cap unit it gets the capabilities
+  supplied by the bounding set/mask raised by Phase 3.
 - If, on a failed run, Phase 1 succeeded but root was not obtained, the exploit cannot
   write the policy (not root); it prints a warning that SELinux is permissive and a reboot
   restores it.
@@ -268,6 +276,18 @@ raise, the validated Q2 run completed the full Magisk flow: policy load confirme
 Enforcing, and `su` returned uid 0 in `u:r:magisk:s0` under Enforcing. See
 [docs/VALIDATION.md](docs/VALIDATION.md) and the success log
 `docs/validation/q2_52322490019800150_magisk_capraise.log`.
+
+The same restricted-capability problem was observed after a Quest 3 was switched back to
+retail mode, which relocked the bootloader and factory-reset the device: its shell reported
+`CapBnd=0xc0` instead of the full bounding set, so the root child could not write the
+proof/log in `/data/local/tmp` and Magisk did not start. The `q3_53145330044500520` target
+now enables `cap_bset_raise`; the runtime gate runs Phase 3 only when needed. A validated
+default embedded-target run (`/data/local/tmp/macaron -M -a 20000`) reached Phase 1 at
+attempt 312, ROOT at 986, and the Phase 3 capability raise at 1254 (union
+`0x7ffffffff`, 35 capabilities). The root child wrote the proof, re-applied the live
+Magisk policy, confirmed `magiskd`, granted MagiskSU to uid 2000/0, restored SELinux to
+Enforcing, and verified `su` as uid 0 in `u:r:magisk:s0`. No reboot was performed. See
+`docs/validation/q3_53145330044500520_locked_capraise_magisk.log`.
 
 Magisk lives on tmpfs and is **not persistent across reboot** (no boot image patch, by
 design — same as fuguquest's Singularity flow). The manager APK remains installed after a
@@ -332,10 +352,12 @@ addends place the cap/init pointer values inside `modprobe_path[256]` with the l
 needed by the bitmask/initialized writes; the gather script computes them automatically and
 verifies they fit.
 
-The 4.19 Quest 2 / Quest Pro targets additionally set
+Restricted-capability targets (the 4.19 Quest 2 / Quest Pro targets, plus generated 5.10
+Quest 3/3S targets and the tracked `q3_53145330044500520` target) set
 `kernel.features.cap_bset_raise: true` and include `structs.cred.fields.securebits`,
-`cap_inheritable`, and `cap_bset`. The 5.10 Quest 3/3S targets do not enable this feature;
-the loader requires the extra cred offsets only when the feature is enabled.
+`cap_inheritable`, and `cap_bset`. The loader requires the extra cred offsets only when
+the feature is enabled, and the exploit checks the live `CapBnd`/`securebits` so full-cap
+Quest 3/3S units skip Phase 3.
 
 `sk_data_ready_target` is the CFI jump-table stub (`udp_lib_unhash.cfi_jt`) when the kernel
 has Clang CFI, or the direct `udp_lib_unhash` function when CFI is absent. The KASLR leak
@@ -510,6 +532,7 @@ the Q2/Quest Pro Phase 3 change; the top row is the current release binary.
 
 | Log | Mode | Phase 1 | Root | Result |
 |---|---|---|---|---|
+| `q3_53145330044500520_locked_capraise_magisk.log` | release `macaron`, default embedded target, `-M -a 20000` | attempt 312 (1.25 s) | attempt 986 (phase2 674, 3.94 s); cap raise 1254 | Locked-retail Q3 shell `CapBnd=0xc0`; Phase 3 union `0x7ffffffff`; Magisk policy reapplied, `magiskd` up, MagiskSU uid 2000/0, `su` uid 0 under Enforcing; no reboot |
 | `q3_52433670048800520_default.log` | release `macaron`, new Quest 3 build `52433670048800520`, `-t <file>` | attempt 222 (0.80 s) | attempt 681 (phase2 459, 2.43 s) | AF_UNIX default; proof OK; SELinux restored with exact caps |
 | `q3_52433670048800520_magisk.log` | release `macaron`, new Quest 3 build `52433670048800520`, `-t <file> -M` | attempt 498 (1.76 s) | attempt 1071 (phase2 573, 3.80 s) | Magisk policy load confirmed, `magiskd` up, manager installed, MagiskSU uid 2000/0, `su` uid 0 under Enforcing |
 | `q3_final_capraise_regression.log` | release `macaron` (Phase 3 enabled only for 4.19), `-t <file>` | attempt 912 (3.71 s) | attempt 1767 (phase2 855, 7.18 s) | `cap_bset_raise=0`; AF_UNIX default; root proof OK; SELinux restored with exact caps |
@@ -576,7 +599,8 @@ it drove the default switch: `auto` now selects AF_UNIX on every target, while
 
 - Meta Quest 3 on a build/kernel covered by a target JSON (hardware-validated:
   `53145330044500520` / `5.10.252-ge3ce31dc3774`, plus `52433670048800520` /
-  `5.10.246-gd018cc32fc4f`). Quest 3S build `4183210031400610`
+  `5.10.246-gd018cc32fc4f`). Factory-reset/relocked Quest 3/3S shells whose
+  `CapBnd=0xc0` are handled by the runtime-gated Phase 3 capability raise. Quest 3S build `4183210031400610`
   is statically implemented (not hardware-tested). Quest 2 build `52322490019800150`
   is hardware-validated for both default root and `-M` Magisk post-ex with its tuned target
   (see `docs/VALIDATION.md`). Quest 2 build `52371960030000150` and Quest Pro
@@ -620,10 +644,12 @@ it drove the default switch: `auto` now selects AF_UNIX on every target, while
   device; the final exploit does not touch it.
 - All targets now default to the AF_UNIX stream order-3 reclaim. Quest 2 build
   `52322490019800150` is hardware-validated with the tuned timer/spin target; Quest 2
-  build `52371960030000150` and Quest Pro remain statically verified. The Q2 shell starts
-  with `CapBnd=0xc0` and locked `SECURE_NOROOT`; the 4.19-only Phase 3 raises `cap_bset` and
-  clears those securebits so the root child keeps its capability mask (validated with
-  Magisk on Quest 2 build `52322490019800150`; see `docs/VALIDATION.md`). The mask selector
+  build `52371960030000150` and Quest Pro remain statically verified. Restricted shell
+  capability state (`CapBnd=0xc0`, optionally with locked `SECURE_NOROOT`) is handled by
+  Phase 3 on both 4.19 Q2/Pro and locked-retail 5.10 Quest 3/3S; full-cap units skip it.
+  Phase 3 raises `cap_bset` and clears those securebits so the root child keeps its capability mask (validated with
+  Magisk on Quest 2 build `52322490019800150` and locked-retail Quest 3 build
+  `53145330044500520`; see `docs/VALIDATION.md`). The mask selector
   depends on runtime KASLR/slab pointer bits, retries up to 64 root-cred allocations, and
   reports any critical capability it could not cover. The Quest 3
   benchmark (19 runs per mode) had two device reboots on the opt-in io_uring path and none

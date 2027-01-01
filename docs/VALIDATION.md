@@ -313,8 +313,8 @@ Observed (`q2_52322490019800150_root.log`):
 ### Q2 capability-bound shell, 4.19 Phase 3, and `-M` validation
 
 On this Q2 build the shell capability bounding set is `0xc0` (`CAP_SETGID|CAP_SETUID`),
-whereas the Quest 3 shell has the full bounding set. Two independent Q2 properties break
-the normal exec model:
+whereas the Quest 3 unit used for the earlier validation runs had the full bounding set.
+Two independent Q2 properties break the normal exec model:
 
 - `CapBnd=0xc0` leaves a root child shell without `CAP_DAC_OVERRIDE` and `CAP_SYS_ADMIN`;
 - the Q2 shell's `securebits=0x2f` has bit 0 (`SECURE_NOROOT`, locked) set. A small
@@ -331,7 +331,11 @@ the parent showed the intended `CapBnd` and `CapInh`, but the exec'd child still
 
 All 4.19 Q2/QPro target JSONs set `kernel.features.cap_bset_raise: true` and carry
 `cred.securebits=0x24`, `cap_inheritable=0x28`, `cap_permitted=0x30`, `cap_effective=0x38`,
-and `cap_bset=0x40`. The feature is not enabled for the 5.10 Quest 3/3S targets.
+and `cap_bset=0x40`. The same feature and cred offsets are now emitted for 5.10 Quest 3/3S
+targets, including the tracked `q3_53145330044500520` target, because a factory-reset,
+retail-mode Quest 3 shell can also have `CapBnd=0xc0`. The exploit checks the live
+`CapBnd` and `securebits` after root and skips Phase 3 when the shell already has sufficient
+capabilities.
 
 After Phase 2's `setgid(0)`/`setuid(0)` root transition, the current cred is a new
 allocation. Macaron re-leaks it with the same perf `kmem_cache_alloc` method and may repeat
@@ -389,6 +393,51 @@ The earlier `-M` run against the same Q2 build is retained as
 `q2_52322490019800150_magisk_fail.log`; it shows the pre-Phase-3 failure
 (`postex.sh` log write denied and no `/debug_ramdisk` tmpfs mount) and is useful as a
 before/after comparison.
+
+### Quest 3 locked-retail shell (`CapBnd=0xc0`) and `-M` validation
+
+After a Quest 3 build `53145330044500520` (kernel `5.10.252-ge3ce31dc3774`) was switched
+back to retail mode, the bootloader relocked and the device factory-reset. A subsequent
+`./macaron -M` run still reached Phase 1 (attempt 173) and ROOT (attempt 350), but the
+root child got `Permission denied` on `/data/local/tmp/macaron_root_proof` and
+`/data/local/tmp/postex.log` and Magisk did not start. `adb shell` reported
+`CapBnd=00000000000000c0`, `CapInh=0`, and Enforcing; `/data/local/tmp` remained
+`0771 shell:shell`, so the root child needed `CAP_DAC_OVERRIDE` across the `exec`.
+
+The existing Phase 3 mechanism was enabled for the Q3 target and works unchanged on its
+5.10 kernel. The first test used an explicit `-t` target and succeeded:
+
+- Phase 1 at attempt 12 (0.05 s); ROOT at attempt 2090 (Phase 2 2078, 8.35 s);
+- `phase3: current CapBnd=0xc0 CapInh=0`, mask selected on try 1 with union
+  `0x7ffffffff` (35 capabilities);
+- `cap_bset raised` at attempt 3124 (Phase 3 1034, 12.46 s);
+- root proof written, Singularity Magisk v30.7 started (`d5cca8b2:MAGISK:D (30700)`),
+  MagiskSU granted to uid 2000/0, Magisk policy load confirmed, SELinux restored to
+  Enforcing, and `su` verified as uid 0 in `u:r:magisk:s0`.
+
+The target was then made permanent and the release binary rebuilt with the capped Q3 target
+embedded. The final validation used the default binary and embedded target:
+
+```
+adb shell /data/local/tmp/macaron -M -a 20000
+```
+
+Observed (`q3_53145330044500520_locked_capraise_magisk.log`):
+
+- embedded target matched; `cap_bset_raise=1`, AF_UNIX default;
+- Phase 1 at attempt 312 (1.25 s); ROOT at attempt 986 (Phase 2 674, 3.94 s);
+- `phase3: current CapBnd=0xc0 CapInh=0`; `cap_bset` and `cap_inheritable` selected on
+  try 1 with union `0x7ffffffff` (35 capabilities), `cap_bset` raised at attempt 1254
+  (Phase 3 268, 5.01 s);
+- root proof written; `magiskpolicy --live --magisk reapplied`, Magisk policy load
+  confirmed, `magiskd` up, MagiskSU granted to uid 2000/0;
+- SELinux restored to `enforcing=1` with the exact policy capabilities, and `su -c 'id;
+  getenforce'` returned uid 0 in `u:r:magisk:s0` under Enforcing.
+
+The already-active Magisk path in `singularity_magisk.sh` now reapplies the live policy and
+sets the same confirmation markers as a fresh start. This fixed a second-run issue where
+the daemon was already running but `macaron -M` saw no policy confirmation, reloaded the
+stock policy, and exited 1. No reboot was performed.
 
 ## 5. Quest 3 build `52433670048800520` hardware validation
 

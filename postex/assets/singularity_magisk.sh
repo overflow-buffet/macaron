@@ -58,6 +58,40 @@ if [ -e "$INTLROOT" ] && pgrep -x magiskd >/dev/null 2>&1; then
   ver=$("$MAGISKTMP/magisk64" -c 2>/dev/null || echo "?")
   log "already active (magiskd running, magisk tmpfs present); ver=$ver"
   res "sl_magisk=already_active ver=$ver"
+
+  # Re-apply the live Magisk policy on every -M run. A previous run whose
+  # policy check failed may have reloaded the stock policy while magiskd kept
+  # running, so the daemon alone is not proof that the magisk domain is loaded.
+  RULESCMD=""
+  rule="$INTLROOT/preinit/sepolicy.rule"
+  [ -f "$rule" ] && RULESCMD="--apply $rule"
+  if [ -x "$DATABIN/magiskpolicy" ] && [ -d /sys/fs/selinux ]; then
+    if [ -f /vendor/etc/selinux/precompiled_sepolicy ]; then
+      "$DATABIN/magiskpolicy" --load /vendor/etc/selinux/precompiled_sepolicy --live --magisk $RULESCMD \
+        >/data/local/tmp/sl_pol_out 2>&1
+    elif [ -f /sepolicy ]; then
+      "$DATABIN/magiskpolicy" --load /sepolicy --live --magisk $RULESCMD >/data/local/tmp/sl_pol_out 2>&1
+    else
+      "$DATABIN/magiskpolicy" --live --magisk $RULESCMD >/data/local/tmp/sl_pol_out 2>&1
+    fi
+    if [ $? = 0 ]; then
+      log "magiskpolicy --live --magisk reapplied"
+      res "sl_magisk_sepolicy=ok"
+    else
+      log "WARNING: magiskpolicy failed: $(head -c 200 /data/local/tmp/sl_pol_out 2>/dev/null)"
+      res "sl_magisk_sepolicy=fail"
+    fi
+  else
+    log "WARNING: magiskpolicy or /sys/fs/selinux unavailable"
+    res "sl_magisk_sepolicy=fail"
+  fi
+  if ! pgrep -x magiskd >/dev/null 2>&1; then
+    die daemon "magiskd stopped while reapplying the live policy"
+  fi
+  res "sl_magisk_daemon=up ver=$ver"
+  mods=$(ls -1 "$SECURE_DIR/modules" 2>/dev/null | wc -l 2>/dev/null || echo 0)
+  mgr=$(pm path "$PKG" >/dev/null 2>&1 && echo installed || echo MISSING)
+  res "sl_magisk=ok ver=$ver modules=$mods manager=$mgr"
   exit 0
 fi
 
