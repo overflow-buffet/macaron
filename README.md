@@ -684,12 +684,6 @@ build removes a stale `targets_gen.h` and produces a binary that requires `-t`. 
 
 ## Credits / license
 
-- **fuguquest** by Henry1887 (MIT) — Singularity Magisk post-ex flow and vendored
-  `singularity-Magisk.apk` / `singularity_magisk.sh`; target JSON + gather-script structure
-  inspired by its `targets/*.json` / `port.py`. See `postex/assets/FUGUQUEST_LICENSE` and
-  `postex/assets/README.md`.
 - **Magisk** by topjohnwu and the Singularity fork authors (Magisk is GPLv3).
-- `C:\QuestLPE\cve-2026-98276_description.txt` — CVE-2026-98276 description / upstream fix
-  reference ("net: lock the socket in sock_gettstamp()").
-- `C:\QuestLPE\references\mochi` — Quest 2 reference exploit (its tasklet chain does not
+- Mochi — Quest 2 reference exploit (its tasklet chain does not
   work on Quest 3's CFI; the final chain here is different).
