@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "name": "xse_905200023201570",
-  "description": "Quest 3S Xbox (panther), build 905200023201570, kernel 5.10.252-g3da587732ff5",
+  "description": "Quest 3S Xbox (panther_xse), build 905200023201570, kernel 5.10.252-g3da587732ff5",
   "device": {
     "model": "Quest 3S Xbox",
-    "codename": "panther",
+    "codename": "panther_xse",
     "build_incremental": "905200023201570",
     "security_patch": "2026-10-08",
     "kernel_release": "5.10.252-g3da587732ff5",
