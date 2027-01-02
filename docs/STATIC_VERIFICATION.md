@@ -28,9 +28,8 @@ Totals:
   `x22` (302), `x27` (86), and `x26` (2) targets.
 
 Hardware status is tracked separately in [VALIDATION.md](VALIDATION.md):
-Quest 3, Quest 3S, and Quest 2 have been tested successfully; Quest Pro is
-bundled and statically verified but pending hardware validation; Quest 1 is not
-supported.
+Quest 3, Quest 3S, Quest 2, and Quest Pro have been tested successfully; Quest 1
+is not supported.
 
 ## Model differences
 

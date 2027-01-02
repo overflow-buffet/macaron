@@ -10,8 +10,8 @@ summary, not a chronological development log.
 | Quest 3 (`eureka`) | **Validated** | `52433670048800520` (full-capability shell, default and `-M`); `53145330044500520` (restricted shell, `-M` with Phase 3) |
 | Quest 3S (`panther`) | **Validated** | Reported successful on Quest 3S hardware; no build-specific Q3S log is retained in this repository |
 | Quest 2 (`hollywood`) | **Validated** | `52322490019800150` (`-M` with the 4.19 Phase 3 capability raise) |
+| Quest Pro (`seacliff`) | **Validated** | Confirmed `-M` run with Phase 3 capability raise; build/kernel were not included in the supplied log excerpt |
 | Quest 3S Xbox (`panther_xse`) | Bundled targets | Same 5.10 kernel family and target feature set as Quest 3S; not separately reported |
-| Quest Pro (`seacliff`) | Bundled, statically verified | Hardware validation pending |
 | Quest 1 (`monterey`) | **Not supported** | Different 4.4 kernel and primitive; no target |
 
 The current `macaron` binary contains 792 embedded targets. All 315 Quest 3,
@@ -126,6 +126,26 @@ capability-raise fields, and runtime Phase 3 gate as the validated Quest 3
 targets. The 25 Quest 3S Xbox targets share that 5.10 path but have not been
 separately reported.
 
+### Quest Pro
+
+Quest Pro hardware has a confirmed `-M` run. The supplied excerpt did not include
+the build incremental, kernel release, or target header, so it is recorded here
+as family-level validation rather than tied to a specific target JSON.
+
+Observed in the run:
+
+- Phase 3 ran from a cached long-timer-wide profile (`timer_ns=8000`,
+  `spin_ns=7575`);
+- `cap_bset raised` at attempt 3980 (Phase 3: 800 attempts, `82.22 s` total);
+- uid 0 root shell reached and `/data/local/tmp/macaron_root_proof` written with
+  SELinux `shell_data_file` label;
+- `-M` post-ex completed with `singularity rc=0`: Magisk APK staged and manager
+  updated to version `d5cca8b2`, tmpfs mounted at `/debug_ramdisk`,
+  `magiskpolicy --live --magisk` applied, `magiskd` up, MagiskSU granted to uid
+  2000 and uid 0;
+- SELinux restored to `enforcing=1`; the final `su` check returned uid 0 in the
+  Magisk domain under Enforcing.
+
 ## Retained logs
 
 | Log | Device/build | Mode | Result |
@@ -137,11 +157,12 @@ separately reported.
 
 ## What is not claimed
 
-- Hardware validation has not yet been reported for **Quest Pro**.
 - The 25 Quest 3S Xbox targets have not been separately validated.
 - Most of the 792 target builds are statically implemented/gathered rather than
   individually run. A matching target is required; a different build or kernel
   must be gathered with `tools/gather_target.py`.
+- The Quest Pro result confirms the 4.19 Phase 3 and `-M` paths; its exact build
+  incremental and kernel release were not present in the supplied excerpt.
 - A run that fails after SELinux becomes permissive but before root cannot
   restore Enforcing. Reboot to restore the SELinux state.
 - Magisk runs use tmpfs. `magiskd` and `su` are gone after reboot even though
