@@ -59,6 +59,7 @@ adb shell /data/local/tmp/macaron -M
 adb shell /data/local/tmp/macaron --tune -a 20000 -v --auto-log
 
 # Override the embedded target bundle (one JSON file or a directory).
+adb shell mkdir /data/local/tmp/targets/
 adb push targets/q3_53145330044500520.json /data/local/tmp/targets/
 adb shell /data/local/tmp/macaron -t /data/local/tmp/targets/q3_53145330044500520.json
 ```
