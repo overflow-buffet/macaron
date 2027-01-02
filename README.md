@@ -16,8 +16,8 @@ Singularity Magisk instance on tmpfs before restoring SELinux.
 |---|---|
 | Exploit | Working; root proof, SELinux restore, and optional Magisk post-ex are implemented |
 | Hardware-tested families | **Quest 3, Quest 3S, Quest 2, Quest Pro** |
-| Hardware-tested builds in validation logs | Quest 3 `52433670048800520`, Quest 3 `53145330044500520`, Quest 2 `52322490019800150` |
-| Quest Pro | **Hardware-validated** (confirmed `-M` run with Phase 3) |
+| Hardware-tested builds | Quest 3 `52433670048800520`, Quest 3 `53145330044500520`, Quest 2 `52322490019800150`, Quest Pro `51503870024400340` |
+| Quest Pro | **Hardware-validated** on `51503870024400340` (confirmed `-M` run with Phase 3) |
 | Quest 1 | Not supported; its 4.4.205 kernel lacks the vulnerable primitive |
 | Bundled target JSONs | 792: 279 Quest 2, 198 Quest Pro, 169 Quest 3, 121 Quest 3S, 25 Quest 3S Xbox |
 | Reclaim | AF_UNIX SOCK_STREAM order-3 page-fragment reclaim is the default on every target; io_uring is opt-in on 5.10 targets |
@@ -33,7 +33,7 @@ target coverage.
 | Model | Codename | Kernel family | Bundled targets | Reclaim | Hardware status |
 |---|---|---|---:|---|---|
 | Quest 2 | `hollywood` | 4.19 | 279 | AF_UNIX | Hardware-validated on `52322490019800150` |
-| Quest Pro | `seacliff` | 4.19 | 198 | AF_UNIX | Hardware-validated (confirmed `-M` run with Phase 3) |
+| Quest Pro | `seacliff` | 4.19 | 198 | AF_UNIX | Hardware-validated on `51503870024400340` (`-M` with Phase 3) |
 | Quest 3 | `eureka` | 5.10 | 169 | AF_UNIX default, io_uring opt-in | Hardware-validated on `52433670048800520` and `53145330044500520` |
 | Quest 3S | `panther` | 5.10 | 121 | AF_UNIX default, io_uring opt-in | Hardware-tested (family-level) |
 | Quest 3S Xbox | `panther_xse` | 5.10 | 25 | AF_UNIX default, io_uring opt-in | Bundled; same 5.10 path as Quest 3S, not separately reported |
@@ -291,10 +291,10 @@ embedder rejects stale or malformed 5.10 entries. Tool overrides:
 `VMLINUX_TO_ELF`, `LLVM_NM`, `LLVM_OBJDUMP`, `PAHOLE`, and `ADB`.
 
 The 5.10 Quest 3/3S/Xbox and 4.19 Quest 2/Pro paths are both implemented. Quest 2
-has hardware validation on build `52322490019800150`; Quest Pro has a confirmed
-hardware-validated `-M` run with Phase 3. Quest 1 is not supported: its 4.4.205
-kernel never sets `SOCK_RCU_FREE` in the relevant bind path and lacks primitives
-this chain uses.
+has hardware validation on build `52322490019800150`; Quest Pro has confirmed
+hardware validation on build `51503870024400340`. Quest 1 is not supported: its
+4.4.205 kernel never sets `SOCK_RCU_FREE` in the relevant bind path and lacks
+primitives this chain uses.
 
 ## Validation
 
@@ -307,12 +307,12 @@ committed reference logs cover:
   restricted shell (`CapBnd=0xc0`): `-M` with Phase 3 capability raise.
 - Quest 2 `52322490019800150` (`4.19.325-cip132-st16-g01e3f6ad6993`), restricted
   shell: `-M` with 4.19 Phase 3 capability raise.
-- Quest Pro (`seacliff`): confirmed `-M` run with Phase 3 capability raise; the
-  supplied excerpt did not include the build/kernel header.
+- Quest Pro `51503870024400340` (`4.19.325-cip128-st12-g49638c7a8637`):
+  confirmed `-M` run with Phase 3 capability raise.
 
 The Quest 3S validation is reported at family level; no build-specific Quest 3S
-run log is stored in this repository. Quest Pro validation is also reported from
-a partial log excerpt rather than a retained build-specific capture. See
+run log is stored in this repository. Quest Pro validation is reported from a
+partial log excerpt rather than a retained raw capture. See
 [docs/VALIDATION.md](docs/VALIDATION.md) for the exact commands, outcomes, and
 log references.
 

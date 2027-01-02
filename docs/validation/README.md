@@ -22,7 +22,7 @@ Notes on interpreting the logs:
   not changed.
 - Hardware validation on Quest 3S is available as a family-level report; no
   build-specific Q3S capture is stored here.
-- Quest Pro hardware validation is reported from a supplied partial log excerpt
-  (Phase 3 capability raise, `-M` Magisk flow, and SELinux restore); no
-  build-specific raw capture is stored here.
+- Quest Pro hardware validation is reported for build `51503870024400340` from a
+  supplied partial log excerpt (Phase 3 capability raise, `-M` Magisk flow, and
+  SELinux restore); no raw capture is stored here.
 - The current release binary and all target JSONs are checked by `SHA256SUMS`.

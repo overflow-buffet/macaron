@@ -29,7 +29,7 @@ Totals:
 
 Hardware status is tracked separately in [VALIDATION.md](VALIDATION.md):
 Quest 3, Quest 3S, Quest 2, and Quest Pro have been tested successfully; Quest 1
-is not supported.
+is not supported. The Quest Pro validation is on build `51503870024400340`.
 
 ## Model differences
 

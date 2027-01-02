@@ -10,7 +10,7 @@ summary, not a chronological development log.
 | Quest 3 (`eureka`) | **Validated** | `52433670048800520` (full-capability shell, default and `-M`); `53145330044500520` (restricted shell, `-M` with Phase 3) |
 | Quest 3S (`panther`) | **Validated** | Reported successful on Quest 3S hardware; no build-specific Q3S log is retained in this repository |
 | Quest 2 (`hollywood`) | **Validated** | `52322490019800150` (`-M` with the 4.19 Phase 3 capability raise) |
-| Quest Pro (`seacliff`) | **Validated** | Confirmed `-M` run with Phase 3 capability raise; build/kernel were not included in the supplied log excerpt |
+| Quest Pro (`seacliff`) | **Validated** | `51503870024400340` (`-M` with the 4.19 Phase 3 capability raise) |
 | Quest 3S Xbox (`panther_xse`) | Bundled targets | Same 5.10 kernel family and target feature set as Quest 3S; not separately reported |
 | Quest 1 (`monterey`) | **Not supported** | Different 4.4 kernel and primitive; no target |
 
@@ -126,11 +126,18 @@ capability-raise fields, and runtime Phase 3 gate as the validated Quest 3
 targets. The 25 Quest 3S Xbox targets share that 5.10 path but have not been
 separately reported.
 
-### Quest Pro
+### Quest Pro — build `51503870024400340`
 
-Quest Pro hardware has a confirmed `-M` run. The supplied excerpt did not include
-the build incremental, kernel release, or target header, so it is recorded here
-as family-level validation rather than tied to a specific target JSON.
+- Kernel: `4.19.325-cip128-st12-g49638c7a8637`
+- Security patch: `2026-06-03`
+- Target: `targets/QPro_51503870024400340.json`, AF_UNIX reclaim,
+  `cap_bset_raise=1`, `cfi=0`, `io_uring=0`.
+- The run used the cached long-timer-wide timing profile rather than the target's
+  default timing values.
+
+The build incremental was supplied separately by the tester; the pasted run
+excerpt did not include the startup target/build banner, and no raw capture is
+retained.
 
 Observed in the run:
 
@@ -161,8 +168,9 @@ Observed in the run:
 - Most of the 792 target builds are statically implemented/gathered rather than
   individually run. A matching target is required; a different build or kernel
   must be gathered with `tools/gather_target.py`.
-- The Quest Pro result confirms the 4.19 Phase 3 and `-M` paths; its exact build
-  incremental and kernel release were not present in the supplied excerpt.
+- The Quest Pro result confirms the 4.19 Phase 3 and `-M` paths on build
+  `51503870024400340`; it is recorded from a partial log excerpt rather than a
+  retained raw capture.
 - A run that fails after SELinux becomes permissive but before root cannot
   restore Enforcing. Reboot to restore the SELinux state.
 - Magisk runs use tmpfs. `magiskd` and `su` are gone after reboot even though
