@@ -19,7 +19,7 @@ LOG=/data/local/tmp/postex.log
 	export IONSTACK_PAYLOAD_RESULT=/data/local/tmp/sl_result
 	export SL_RESTART_ZYGOTE=0
 
-	echo "[*] Singularity Magisk (v30.7 fork, no zygote restart) ..."
+	echo "[*] Singularity Magisk (v30.7.2 fork, no zygote restart) ..."
 	sh /data/local/tmp/singularity_magisk.sh
 	echo "[+] singularity rc=$?"
 

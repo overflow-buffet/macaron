@@ -14,7 +14,7 @@ summary, not a chronological development log.
 | Quest 3S Xbox (`panther_xse`) | Bundled targets | Same 5.10 kernel family and target feature set as Quest 3S; not separately reported |
 | Quest 1 (`monterey`) | **Not supported** | Different 4.4 kernel and primitive; no target |
 
-The current `macaron` binary contains 792 embedded targets. All 315 Quest 3,
+The current build embeds 792 targets. All 315 Quest 3,
 Quest 3S, and Quest 3S Xbox targets now enable `cap_bset_raise` with the required
 `struct cred` fields; the runtime gate skips Phase 3 when the live shell already
 has sufficient capabilities.
@@ -30,6 +30,13 @@ shell:
 - binaries and target JSONs under `/data/local/tmp`;
 - the non-Magisk test left SELinux enforcing afterward; the Magisk runs verified
   `su -c 'id; getenforce'` under Enforcing.
+
+The `-M` validation runs used Singularity Magisk `v30.7.2` (versionCode 30700,
+versionName `d5cca8b2`, SHA-256
+`69e86c52243e1f33fab24e36ad705c342afa359e4ded69f0c159b7cb39463cfd`). The build
+now fetches that exact asset from the original
+`Lumince/singularity-Magisk` release and verifies it before embedding; builds
+without the APK refuse `-M` but retain the normal exploit path.
 
 ## Validated configurations
 
@@ -193,5 +200,6 @@ adb push targets/q3_53145330044500520.json /data/local/tmp/targets/
 adb shell /data/local/tmp/macaron -t /data/local/tmp/targets/q3_53145330044500520.json -M
 ```
 
-Verify the release files with `sha256sum -c SHA256SUMS` after building or
-copying the artifacts.
+Verify the tracked repository files with `sha256sum -c SHA256SUMS`; release
+binaries and their checksums are published from the GitHub Actions release
+workflow.

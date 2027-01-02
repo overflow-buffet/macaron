@@ -2,6 +2,13 @@
 /build/
 /targets_gen.h
 
+# Compiled release artifacts (published from GitHub Releases / CI).
+/macaron
+/macaron-*
+
+# Fetched at build time and verified by SHA-256; not redistributed in-tree.
+/postex/assets/singularity-Magisk.apk
+
 # Python bytecode / caches.
 __pycache__/
 *.py[cod]

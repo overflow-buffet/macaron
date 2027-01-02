@@ -1,0 +1,67 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK
+        shell: bash
+        run: |
+          SDKMANAGER="$(command -v sdkmanager || true)"
+          if [ -z "$SDKMANAGER" ]; then
+            SDKMANAGER="${ANDROID_SDK_ROOT:-$ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          fi
+          "$SDKMANAGER" --install "ndk;27.3.13750724"
+          NDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}/ndk/27.3.13750724"
+          test -x "$NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin/clang"
+          echo "NDK=$NDK_ROOT" >> "$GITHUB_ENV"
+
+      - name: Build bundled binary
+        shell: bash
+        run: bash ./build.sh macaron
+
+      - name: Build no-APK binary
+        shell: bash
+        run: bash ./build.sh --no-magisk-apk macaron-no-magisk-apk
+
+      - name: Validate embedded-APK variants
+        shell: bash
+        run: |
+          NM="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm"
+          "$NM" macaron | grep -q 'D _binary_singularity_Magisk_apk_start'
+          "$NM" macaron-no-magisk-apk | grep -q 'w _binary_singularity_Magisk_apk_start'
+          strings macaron-no-magisk-apk | grep -q -- '-M/--magisk is unavailable'
+
+      - name: Generate release checksums
+        shell: bash
+        run: sha256sum macaron macaron-no-magisk-apk > macaron-SHA256SUMS.txt
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: macaron-builds
+          path: |
+            macaron
+            macaron-no-magisk-apk
+            macaron-SHA256SUMS.txt

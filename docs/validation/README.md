@@ -25,4 +25,8 @@ Notes on interpreting the logs:
 - Quest Pro hardware validation is reported for build `51503870024400340` from a
   supplied partial log excerpt (Phase 3 capability raise, `-M` Magisk flow, and
   SELinux restore); no raw capture is stored here.
-- The current release binary and all target JSONs are checked by `SHA256SUMS`.
+- All tracked repository files, including the target JSONs, are checked by
+  `SHA256SUMS`; release binaries have separate checksums in each GitHub Release.
+- The `-M` logs used Singularity Magisk v30.7.2 (SHA-256
+  `69e86c52243e1f33fab24e36ad705c342afa359e4ded69f0c159b7cb39463cfd`), which the
+  build now fetches and verifies from its original release.

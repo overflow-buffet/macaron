@@ -7,7 +7,7 @@ enforce. It is not a substitute for a hardware run on a particular firmware.
 
 ## Coverage
 
-The release binary embeds 792 targets from two kernel families:
+The build embeds 792 targets from two kernel families:
 
 | Model | Kernel family | Bundled targets | CFI | Reclaim features | `cap_bset_raise` |
 |---|---|---:|---|---|---|

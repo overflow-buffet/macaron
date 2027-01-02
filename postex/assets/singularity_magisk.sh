@@ -1,16 +1,16 @@
 #!/system/bin/sh
-# desc: Singularity Magisk fork (v30.7) via tmpfs, no boot patch
-# Payload: install + activate the Singularity Magisk fork (Magisk v30.7 with a
+# desc: Singularity Magisk fork (v30.7.2) via tmpfs, no boot patch
+# Payload: install + activate the Singularity Magisk fork (v30.7.2 with a
 # Meta-Quest Zygisk fix) on an already-LPE'd, already-booted Quest, WITHOUT
 # patching the boot image.
 
 set -u
 
 R=${IONSTACK_PAYLOAD_RESULT:-/dev/null}
-# run.sh resolves and pushes the APK (preferring a signed local copy, else
-# downloading the release ON THE HOST) and exports IONSTACK_APK. The download
-# cannot happen here: this device has no curl. If IONSTACK_APK is missing the
-# APK simply was not staged -- there is nothing this script can do to fetch it.
+# macaron embeds the SHA-256-verified APK at build time and stages it to
+# /data/local/tmp before running this script. The device has no curl, so this
+# script cannot fetch the APK itself. Builds made with --no-magisk-apk refuse
+# -M before reaching this point.
 APK=${IONSTACK_APK:-/data/local/tmp/singularity-Magisk.apk}
 DATABIN=/data/adb/magisk
 SECURE_DIR=/data/adb
@@ -43,8 +43,8 @@ if [ "$enf" != 0 ]; then
   res "sl_magisk_selinux=$enf"
 fi
 
-# run.sh is the only thing that stages the APK (this device has no curl).
-[ -f "$APK" ] || die apk "not found at $APK -- run.sh stages it. Put singularity-Magisk.apk in the repo root, or let run.sh download it, then re-run."
+# macaron stages the APK in builds that include it (this device has no curl).
+[ -f "$APK" ] || die apk "not found at $APK -- this build has no embedded Singularity Magisk APK, or it was not staged"
 log "using apk: $APK ($(wc -c < "$APK" 2>/dev/null) bytes)"
 res "sl_magisk_apk=$APK"
 

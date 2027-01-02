@@ -22,7 +22,7 @@ Singularity Magisk instance on tmpfs before restoring SELinux.
 | Bundled target JSONs | 792: 279 Quest 2, 198 Quest Pro, 169 Quest 3, 121 Quest 3S, 25 Quest 3S Xbox |
 | Reclaim | AF_UNIX SOCK_STREAM order-3 page-fragment reclaim is the default on every target; io_uring is opt-in on 5.10 targets |
 | Tested output | uid 0 in the shell domain, root proof, SELinux back to Enforcing; `-M` additionally verifies Magisk daemon and `su` under Enforcing |
-| Release binary | See `macaron` and `SHA256SUMS` |
+| Release binaries | Built by GitHub Actions and published on the Releases page; binaries are not tracked in this repository |
 
 See [docs/VALIDATION.md](docs/VALIDATION.md) for hardware evidence and
 [docs/STATIC_VERIFICATION.md](docs/STATIC_VERIFICATION.md) for model, layout, and
@@ -45,6 +45,10 @@ full-capability units skip Phase 3 while restricted shells use it.
 
 ## Quick start
 
+Download `macaron` from the [Releases page](https://github.com/overflow-buffet/macaron/releases),
+or build it with `bash ./build.sh` (see [Build](#build)). The compiled binary and
+the Singularity Magisk APK are not stored in the repository.
+
 ```bash
 adb push macaron /data/local/tmp/macaron
 adb shell chmod 755 /data/local/tmp/macaron
@@ -63,6 +67,14 @@ adb shell mkdir /data/local/tmp/targets/
 adb push targets/q3_53145330044500520.json /data/local/tmp/targets/
 adb shell /data/local/tmp/macaron -t /data/local/tmp/targets/q3_53145330044500520.json
 ```
+
+Release assets:
+
+- `macaron` — full build with the SHA-256-verified Singularity Magisk APK
+  embedded; supports `-M`.
+- `macaron-no-magisk-apk` — built without the APK; normal root and SELinux
+  cleanup work, while `-M` is refused with a clear error.
+- `macaron-SHA256SUMS.txt` — checksums for the two release binaries.
 
 With no `-t`, the release binary auto-selects the embedded target matching
 `ro.build.version.incremental`. A target with a different build increment is
@@ -101,7 +113,7 @@ MagiskSU grants, and a `su -c 'id; getenforce'` check showing uid 0 in
 | `-l FILE` / `--log FILE` | Tee all normal and root-shell output to FILE |
 | `--auto-log` | Tee to `/data/local/tmp/macaron_<build>_<timestamp>_<pid>.log`; the exact path is printed |
 | `--reclaim auto\|af_unix\|io_uring` | `auto` (default) selects AF_UNIX when advertised, otherwise io_uring; the explicit modes force one path when supported |
-| `-M` / `--magisk` | After root, start Singularity Magisk on tmpfs, install/update the manager, grant MagiskSU to uid 2000 and 0, then restore SELinux |
+| `-M` / `--magisk` | After root, start Singularity Magisk on tmpfs, install/update the manager, grant MagiskSU to uid 2000 and 0, then restore SELinux. Refused if the binary was built without the embedded APK |
 | `-R` / `--reboot` | Reboot via SysRq right after root; skips Magisk and cleanup. The reboot resets SELinux state |
 | `-c CMD` | Run CMD as root before Magisk/cleanup; useful for diagnostics |
 | `-k HEX`, `-u UID` | Development-only fixed KASLR base and root-to-UID drop helpers |
@@ -209,11 +221,16 @@ root-shell output for field reports.
 
 ## Post-exploitation (`-M`)
 
-The post-ex assets are embedded in the binary and staged before root:
+In a full build the post-ex assets are embedded and staged before root. A
+`--no-magisk-apk` build embeds only the helper scripts and refuses `-M` before
+starting:
 
-1. `singularity-Magisk.apk` (Singularity Magisk fork v30.7,
+1. `singularity-Magisk.apk` (Singularity Magisk v30.7.2,
    `d5cca8b2:MAGISK:D`, versionCode 30700) and
-   `singularity_magisk.sh` are extracted to `/data/local/tmp`.
+   `singularity_magisk.sh` are extracted to `/data/local/tmp`. The APK is not
+   stored in this repository; `tools/fetch_magisk_apk.py` downloads it from the
+   original [Lumince/singularity-Magisk](https://github.com/Lumince/singularity-Magisk)
+   release during the build and verifies its SHA-256.
 2. `singularity_magisk.sh` extracts Magisk binaries into `/data/adb/magisk`,
    installs or updates the manager app, mounts tmpfs at `/debug_ramdisk`, loads
    the Magisk-aware live policy, and runs the post-fs-data, service, and
@@ -223,9 +240,10 @@ The post-ex assets are embedded in the binary and staged before root:
 4. Macaron verifies policy/daemon markers, restores SELinux Enforcing, and
    checks `su -c 'id; getenforce'`.
 
-The assets are adapted from [Henry1887/fuguquest](https://github.com/Henry1887/fuguquest)
-under the MIT license; Magisk is GPLv3. See `postex/assets/README.md` for
-provenance and checksums.
+`singularity_magisk.sh` and the post-ex flow are adapted from
+[Henry1887/fuguquest](https://github.com/Henry1887/fuguquest) under the MIT
+license. Singularity Magisk and Magisk are GPLv3. See `postex/assets/README.md`
+for provenance.
 
 ## Targets and adding firmware
 
@@ -352,16 +370,18 @@ target selection. Use a matching target JSON; do not force a mismatched target.
 
 | Path | Description |
 |---|---|
-| `macaron.c`, `macaron` | Exploit source and static aarch64 release binary with embedded post-ex and target bundle |
-| `build.sh`, `build.ps1` | Reproducible builds (WSL/Linux and PowerShell; NDK r27.3) |
+| `macaron.c` | Exploit source; the compiled `macaron` binary is ignored and published via Releases |
+| `build.sh`, `build.ps1` | Reproducible builds (WSL/Linux and PowerShell; NDK r27.3) with optional APK embedding |
 | `targets/` | 792 embedded target JSONs |
+| `tools/fetch_magisk_apk.py` | Fetches and SHA-256-verifies the pinned Singularity Magisk APK from its original release |
 | `tools/embed_targets_macaron.py` | Packs and validates `targets/*.json` into `targets_gen.h` |
 | `tools/gather_target.py` | Boot-image/device-to-target gatherer |
-| `postex/` | Singularity Magisk post-ex driver and vendored assets |
+| `postex/` | Singularity Magisk post-ex driver and source scripts; the APK is fetched at build time |
+| `.github/workflows/` | CI build and tag-driven release workflows |
 | `docs/VALIDATION.md` | Hardware validation matrix, commands, and retained logs |
 | `docs/STATIC_VERIFICATION.md` | Model coverage, layouts, target invariants, and static limits |
 | `docs/validation/` | Curated hardware run logs and their index |
-| `SHA256SUMS` | Checksums for the release binary and repository files |
+| `SHA256SUMS` | Checksums for tracked repository files; release binaries have their own checksum asset |
 
 ## Build
 
@@ -369,28 +389,69 @@ target selection. Use a matching target JSON; do not force a mismatched target.
 bash ./build.sh
 ```
 
-The default script uses NDK r27.3 at
-`/home/henry/q3cfw/toolchains/android-sdk/ndk/27.3.13750724`; override with
-`NDK=/path/to/ndk`. It compiles `macaron.c` as a static aarch64 Android 30
-binary, converts the post-ex assets to objects, regenerates and validates
+Set `NDK=/path/to/ndk` (or `ANDROID_NDK_ROOT` / `ANDROID_NDK_HOME`) to an
+Android NDK r27.3 installation; the shell script falls back to its local WSL
+path. It compiles `macaron.c` as a static aarch64 Android 30 binary, fetches the
+pinned `Lumince/singularity-Magisk` v30.7.2 APK, verifies its SHA-256
+(`69e86c52243e1f33fab24e36ad705c342afa359e4ded69f0c159b7cb39463cfd`),
+converts the post-ex assets to objects, regenerates and validates
 `targets_gen.h`, and links `macaron`. `build.ps1 -Ndk <ndk-root>` is the
 PowerShell equivalent.
 
-Then verify the release files:
+The default APK source and hash can be overridden together for a custom build:
+
+```bash
+MAGISK_APK_URL=https://example.invalid/singularity-Magisk.apk \
+MAGISK_APK_SHA256=<64-hex-sha256> \
+bash ./build.sh
+```
+
+To build a source-only binary without the Magisk APK:
+
+```bash
+bash ./build.sh --no-magisk-apk macaron-no-magisk-apk
+# or
+NO_MAGISK_APK=1 bash ./build.sh macaron-no-magisk-apk
+```
+
+The no-APK binary omits the APK object at link time. Normal root, cleanup, and
+`-t`/target behavior are unchanged; invoking `-M`/`--magisk` exits with a clear
+error before the target is loaded or the exploit starts. The PowerShell
+equivalent is `build.ps1 -NoMagiskApk`.
+
+Verify the tracked repository files:
 
 ```bash
 sha256sum -c SHA256SUMS
 ```
 
-Generated `build/` and `targets_gen.h` are ignored. Do not commit them; commit
-the rebuilt `macaron` and `SHA256SUMS`.
+Generated `build/`, `targets_gen.h`, `macaron`, and `macaron-*` are ignored. Do
+not commit compiled binaries or the fetched APK. `SHA256SUMS` covers tracked
+repository files; the release workflows generate `macaron-SHA256SUMS.txt` for
+the built binaries.
+
+## Releases
+
+`.github/workflows/build.yml` builds both variants on pushes to `main`, pull
+requests, and manual runs, and uploads them as workflow artifacts.
+
+`.github/workflows/release.yml` runs on `v*` tags or a manual workflow dispatch
+with a tag. It builds both binaries, verifies the fetched Magisk APK as part of
+the build, generates `macaron-SHA256SUMS.txt`, and creates or updates the GitHub
+Release with:
+
+- `macaron`
+- `macaron-no-magisk-apk`
+- `macaron-SHA256SUMS.txt`
 
 ## Credits / license
 
-- **Singularity Magisk** and its Quest Zygisk work, based on **Magisk** by
-  topjohnwu.
-- [Henry1887/fuguquest](https://github.com/Henry1887/fuguquest) for the Magisk
-  post-ex workflow and vendored assets. Its MIT license is in
+- **Singularity Magisk** — the Quest fork of **Magisk** by topjohnwu — from
+  [Lumince/singularity-Magisk](https://github.com/Lumince/singularity-Magisk)
+  (GPLv3). The build downloads the v30.7.2 `singularity-Magisk.apk` release
+  asset; it is not redistributed in this repository.
+- [Henry1887/fuguquest](https://github.com/Henry1887/fuguquest) for the post-ex
+  workflow and scripts, under the MIT license in
   `postex/assets/FUGUQUEST_LICENSE`.
 - Mochi for the Quest 2 reference exploit research.
 
