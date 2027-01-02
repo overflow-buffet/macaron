@@ -281,7 +281,9 @@ The same restricted-capability problem was observed after a Quest 3 was switched
 retail mode, which relocked the bootloader and factory-reset the device: its shell reported
 `CapBnd=0xc0` instead of the full bounding set, so the root child could not write the
 proof/log in `/data/local/tmp` and Magisk did not start. The `q3_53145330044500520` target
-now enables `cap_bset_raise`; the runtime gate runs Phase 3 only when needed. A validated
+was the first to enable `cap_bset_raise`; all bundled 5.10 Quest 3/3S/Xbox targets now
+carry the same feature and cred offsets, and the target embedder rejects stale 5.10
+entries. The runtime gate runs Phase 3 only when needed. A validated
 default embedded-target run (`/data/local/tmp/macaron -M -a 20000`) reached Phase 1 at
 attempt 312, ROOT at 986, and the Phase 3 capability raise at 1254 (union
 `0x7ffffffff`, 35 capabilities). The root child wrote the proof, re-applied the live
@@ -352,12 +354,13 @@ addends place the cap/init pointer values inside `modprobe_path[256]` with the l
 needed by the bitmask/initialized writes; the gather script computes them automatically and
 verifies they fit.
 
-Restricted-capability targets (the 4.19 Quest 2 / Quest Pro targets, plus generated 5.10
-Quest 3/3S targets and the tracked `q3_53145330044500520` target) set
+Restricted-capability targets (the 4.19 Quest 2 / Quest Pro targets, plus all bundled 5.10
+Quest 3/3S/Xbox targets) set
 `kernel.features.cap_bset_raise: true` and include `structs.cred.fields.securebits`,
-`cap_inheritable`, and `cap_bset`. The loader requires the extra cred offsets only when
-the feature is enabled, and the exploit checks the live `CapBnd`/`securebits` so full-cap
-Quest 3/3S units skip Phase 3.
+`cap_inheritable`, and `cap_bset`. The target embedder refuses a 5.10 target that omits
+these fields. The loader requires the extra cred offsets only when the feature is enabled,
+and the exploit checks the live `CapBnd`/`securebits` so full-cap Quest 3/3S units skip
+Phase 3.
 
 `sk_data_ready_target` is the CFI jump-table stub (`udp_lib_unhash.cfi_jt`) when the kernel
 has Clang CFI, or the direct `udp_lib_unhash` function when CFI is absent. The KASLR leak

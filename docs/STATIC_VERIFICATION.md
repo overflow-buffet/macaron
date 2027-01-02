@@ -77,7 +77,8 @@ unchanged on the 5.10/CFI kernel. The target is now embedded with the feature en
 the exploit checks `CapBnd` and `securebits` after root, skipping Phase 3 when the bounding
 set is already sufficient (the first mask attempt on this unit had union `0x7ffffffff`,
 35 capabilities). `tools/gather_target.py` emits the feature and extra cred offsets for
-both 4.19 and 5.10 targets.
+both 4.19 and 5.10 targets. All bundled 5.10 Quest 3/3S/Xbox targets carry the same feature
+and cred offsets; the target embedder rejects a 5.10 JSON that omits them.
 
 Final default embedded-target validation (`macaron -M -a 20000`,
 `q3_53145330044500520_locked_capraise_magisk.log`): Phase 1 at attempt 312, ROOT at 986,

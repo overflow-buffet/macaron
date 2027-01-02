@@ -97,8 +97,11 @@ def _builtin_struct(size, fields):
 BUILTIN_LAYOUTS = {
     "5.10": {
         "cred": _builtin_struct(0xA8, {
+            "securebits": 0x24,
+            "cap_inheritable": 0x28,
             "cap_permitted": 0x30,
             "cap_effective": 0x38,
+            "cap_bset": 0x40,
         }),
         "sock_common": _builtin_struct(0x88, {
             "skc_family": 0x10,

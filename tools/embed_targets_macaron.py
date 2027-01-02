@@ -13,6 +13,37 @@ import glob, json, os, struct, sys
 
 MAGIC = b"MACARON_TG1"
 
+def target_errors(name, j):
+    errors = []
+    device = j.get("device") or {}
+    kernel = device.get("kernel_release") or ""
+    if kernel.startswith("5.10"):
+        features = (j.get("kernel") or {}).get("features") or {}
+        if features.get("cap_bset_raise") is not True:
+            errors.append("5.10 target must enable kernel.features.cap_bset_raise")
+        cred = (j.get("structs") or {}).get("cred") or {}
+        fields = cred.get("fields") or {}
+        for field in ("securebits", "cap_inheritable", "cap_bset"):
+            if not fields.get(field):
+                errors.append("5.10 target missing structs.cred.fields.%s" % field)
+        try:
+            size = int(str(cred.get("size", "0")), 0)
+            alloc = int(str(cred.get("alloc_size", "0")), 0)
+            securebits = int(str(fields.get("securebits", "0")), 0)
+            inheritable = int(str(fields.get("cap_inheritable", "0")), 0)
+            permitted = int(str(fields.get("cap_permitted", "0")), 0)
+            effective = int(str(fields.get("cap_effective", "0")), 0)
+            bset = int(str(fields.get("cap_bset", "0")), 0)
+            if (securebits + 8 > size or inheritable + 8 > size or
+                    bset + 8 > size or securebits + 4 != inheritable or
+                    len({inheritable, bset, permitted, effective}) != 4):
+                errors.append("5.10 target has invalid cap_bset_raise cred offsets")
+            if alloc < size + 16:
+                errors.append("5.10 target cred alloc lacks mask scratch padding")
+        except ValueError:
+            errors.append("5.10 target has non-numeric cred layout values")
+    return ["%s: %s" % (name, e) for e in errors]
+
 def fnv1a64(s):
     h = 0xcbf29ce484222325
     for b in s.encode():
@@ -28,7 +59,7 @@ def main():
     if not files:
         sys.exit("no JSON files in %s" % src)
 
-    records, skipped = [], []
+    records, skipped, invalid = [], [], []
     for f in files:
         name = os.path.basename(f)[:-5]
         try:
@@ -39,12 +70,21 @@ def main():
         b = (j.get("device") or {}).get("build_incremental", "")
         if not b:
             skipped.append((name, "no build_incremental")); continue
+        errors = target_errors(name, j)
+        if errors:
+            invalid.extend(errors)
+            continue
         records.append((fnv1a64(b), name.encode("utf-8"), data, b))
 
     if skipped:
         print("skipped %d:" % len(skipped), file=sys.stderr)
         for n, w in skipped:
             print("  %s: %s" % (n, w), file=sys.stderr)
+    if invalid:
+        print("refusing to embed invalid targets:", file=sys.stderr)
+        for e in invalid:
+            print("  %s" % e, file=sys.stderr)
+        sys.exit(1)
     if not records:
         sys.exit("no usable targets")
 

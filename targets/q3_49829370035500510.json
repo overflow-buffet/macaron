@@ -33,7 +33,7 @@
       "cfi": false,
       "io_uring": true,
       "af_unix_stream": true,
-      "cap_bset_raise": false
+      "cap_bset_raise": true
     },
     "symbols": {
       "ctype": "0x195e8a4",
@@ -53,8 +53,11 @@
       "size": "0xa8",
       "alloc_size": "0xc0",
       "fields": {
+        "securebits": "0x24",
+        "cap_inheritable": "0x28",
         "cap_permitted": "0x30",
-        "cap_effective": "0x38"
+        "cap_effective": "0x38",
+        "cap_bset": "0x40"
       }
     },
     "sock_common": {
