@@ -58,9 +58,11 @@ jobs:
         shell: bash
         run: |
           NM="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm"
-          "$NM" macaron | grep -q 'D _binary_singularity_Magisk_apk_start'
-          "$NM" macaron-no-magisk-apk | grep -q 'w _binary_singularity_Magisk_apk_start'
-          strings macaron-no-magisk-apk | grep -q -- '-M/--magisk is unavailable'
+          # Consume the full output: grep -q can exit early and trigger
+          # SIGPIPE in the producer under GitHub Actions' pipefail.
+          "$NM" macaron | grep -F 'D _binary_singularity_Magisk_apk_start' >/dev/null
+          "$NM" macaron-no-magisk-apk | grep -F 'w _binary_singularity_Magisk_apk_start' >/dev/null
+          strings macaron-no-magisk-apk | grep -F -- '-M/--magisk is unavailable' >/dev/null
 
       - name: Generate release checksums
         shell: bash
