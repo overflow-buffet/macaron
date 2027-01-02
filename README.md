@@ -75,6 +75,7 @@ Release assets:
 - `macaron-no-magisk-apk` — built without the APK; normal root and SELinux
   cleanup work, while `-M` is refused with a clear error.
 - `macaron-SHA256SUMS.txt` — checksums for the two release binaries.
+- `LICENSE`, `FUGUQUEST_LICENSE` — license texts; see [License](#license).
 
 With no `-t`, the release binary auto-selects the embedded target matching
 `ro.build.version.incremental`. A target with a different build increment is
@@ -382,6 +383,7 @@ target selection. Use a matching target JSON; do not force a mismatched target.
 | `docs/STATIC_VERIFICATION.md` | Model coverage, layouts, target invariants, and static limits |
 | `docs/validation/` | Curated hardware run logs and their index |
 | `SHA256SUMS` | Checksums for tracked repository files; release binaries have their own checksum asset |
+| `LICENSE` | PolyForm Noncommercial License 1.0.0 for original Macaron work |
 
 ## Build
 
@@ -443,8 +445,24 @@ Release with:
 - `macaron`
 - `macaron-no-magisk-apk`
 - `macaron-SHA256SUMS.txt`
+- `LICENSE`
+- `FUGUQUEST_LICENSE`
 
-## Credits / license
+## License
+
+Copyright (c) 2027 Macaron contributors.
+
+Original Macaron source code, documentation, target data, build scripts, and
+workflows are licensed under the
+[PolyForm Noncommercial License 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0).
+You may use, modify, and redistribute them for any noncommercial purpose under
+the terms in [LICENSE](LICENSE). **Commercial use is not permitted.**
+
+This is a source-available, noncommercial license, not an OSI-approved
+open-source license. Third-party components remain under their own licenses;
+see the credits below and `postex/assets/README.md`.
+
+## Credits
 
 - **Singularity Magisk** — the Quest fork of **Magisk** by topjohnwu — from
   [Lumince/singularity-Magisk](https://github.com/Lumince/singularity-Magisk)

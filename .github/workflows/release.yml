@@ -74,13 +74,16 @@ jobs:
           fi
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             gh release upload "$RELEASE_TAG" \
-              macaron macaron-no-magisk-apk macaron-SHA256SUMS.txt --clobber
+              macaron macaron-no-magisk-apk macaron-SHA256SUMS.txt \
+              LICENSE postex/assets/FUGUQUEST_LICENSE --clobber
           elif git ls-remote --exit-code --tags origin "refs/tags/$RELEASE_TAG" >/dev/null 2>&1; then
             gh release create "$RELEASE_TAG" \
               macaron macaron-no-magisk-apk macaron-SHA256SUMS.txt \
+              LICENSE postex/assets/FUGUQUEST_LICENSE \
               --verify-tag --title "$RELEASE_TAG" --generate-notes
           else
             gh release create "$RELEASE_TAG" \
               macaron macaron-no-magisk-apk macaron-SHA256SUMS.txt \
+              LICENSE postex/assets/FUGUQUEST_LICENSE \
               --target "$GITHUB_SHA" --title "$RELEASE_TAG" --generate-notes
           fi
