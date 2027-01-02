@@ -29,6 +29,10 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          # The action's default 'tools' package is no longer available.
+          # We only need command-line tools here; the NDK is installed below.
+          packages: ''
 
       - name: Install Android NDK
         shell: bash
