@@ -3,6 +3,10 @@
 Taken from [Henry1887/fuguquest](https://github.com/Henry1887/fuguquest) (MIT License,
 see `FUGUQUEST_LICENSE`):
 
+These assets are embedded in the `macaron` binary and used by `-M`/`--magisk`.
+Magisk runs from tmpfs (`/debug_ramdisk`) without patching the boot image, so
+`magiskd` and `su` do not survive a reboot; the manager app remains installed.
+
 | File | Purpose | SHA-256 |
 |---|---|---|
 | `singularity-Magisk.apk` | Singularity Magisk fork (Magisk v30.7, versionName `d5cca8b2`, versionCode 30700) used by fuguquest's `postex` flow | `69e86c52243e1f33fab24e36ad705c342afa359e4ded69f0c159b7cb39463cfd` |

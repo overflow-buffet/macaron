@@ -6,7 +6,7 @@
     "model": "Quest Pro",
     "codename": "seacliff",
     "build_incremental": "51583910030000340",
-    "security_patch": "",
+    "security_patch": "2026-10-09",
     "kernel_release": "4.19.325-cip132-st16-g54e66a0d196d",
     "kernel_banner": "Linux version 4.19.325-cip132-st16-g54e66a0d196d (ciworker@ciworker) (Android (8508608, based on r450784e) clang version 14.0.7 (https://android.googlesource.com/toolchain/llvm-project 4c603efb0cca074e9238af8b4106c30add4418f6), LLD 14.0.7) #1 SMP PREEMPT Thu Dec 24 19:28:00 PST 2026\n",
     "architecture": "aarch64"

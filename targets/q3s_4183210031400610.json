@@ -6,7 +6,7 @@
     "model": "Quest 3S",
     "codename": "panther",
     "build_incremental": "4183210031400610",
-    "security_patch": "",
+    "security_patch": "2026-10-09",
     "kernel_release": "5.10.252-ge3ce31dc3774",
     "kernel_banner": "Linux version 5.10.252-ge3ce31dc3774 (ciworker@ciworker) (Android (8508608, based on r450784e) clang version 14.0.7 (https://android.googlesource.com/toolchain/llvm-project 4c603efb0cca074e9238af8b4106c30add4418f6), LLD 14.0.7) #1 SMP PREEMPT Thu Dec 24 18:48:54 PST 2026\n",
     "architecture": "aarch64"

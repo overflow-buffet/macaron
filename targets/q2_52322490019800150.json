@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "name": "q2_52322490019800150",
-  "description": "Quest, build 52322490019800150, kernel 4.19.325-cip132-st16-g01e3f6ad6993",
+  "description": "Quest 2 (hollywood), build 52322490019800150, kernel 4.19.325-cip132-st16-g01e3f6ad6993",
   "device": {
-    "model": "Quest",
-    "codename": "",
+    "model": "Quest 2",
+    "codename": "hollywood",
     "build_incremental": "52322490019800150",
-    "security_patch": "",
+    "security_patch": "2026-09-06",
     "kernel_release": "4.19.325-cip132-st16-g01e3f6ad6993",
     "kernel_banner": "Linux version 4.19.325-cip132-st16-g01e3f6ad6993 (twsvcscm@50f7-8170-1537-0a00.twshared13588.31.atn1.tw.fbinfra.net) (Android (8508608, based on r450784e) clang version 14.0.7 (https://android.googlesource.com/toolchain/llvm-project 4c603efb0cca074e9238af8b4106c30add4418f6), LLD 14.0.7) #5 SMP PREEMPT Wed Oct 28 13:01:14 PDT 2026\n",
     "architecture": "aarch64"
